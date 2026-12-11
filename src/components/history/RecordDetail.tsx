@@ -1,7 +1,10 @@
 import { useState } from "react";
 import type { BattleRecord } from "../../types";
 import { useOwnDecks } from "../../state/hooks/useOwnDecks";
-import { useOpponentDecks } from "../../state/hooks/useOpponentDecks";
+import {
+  useOpponentDecks,
+  useOpponentDecksByUsage,
+} from "../../state/hooks/useOpponentDecks";
 import { useTags } from "../../state/hooks/useTags";
 import { useRecords } from "../../state/hooks/useRecords";
 import { formatDate } from "../../utils/formatDate";
@@ -28,6 +31,7 @@ export default function RecordDetail({
 }: RecordDetailProps) {
   const { items: ownDecks, add: addOwnDeck } = useOwnDecks();
   const { items: opponentDecks, add: addOpponentDeck } = useOpponentDecks();
+  const opponentDecksByUsage = useOpponentDecksByUsage();
   const { items: knownTags, add: addKnownTag } = useTags();
   const { update: updateRecord, remove: deleteRecord } = useRecords();
 
@@ -71,7 +75,7 @@ export default function RecordDetail({
         <RecordDetailEdit
           record={record}
           ownDecks={ownDecks}
-          opponentDecks={opponentDecks}
+          opponentDecks={opponentDecksByUsage}
           knownTags={knownTags}
           onAddOwnDeck={addOwnDeck}
           onAddOpponentDeck={addOpponentDeck}

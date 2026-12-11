@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { useBattlesStore } from "../BattlesProvider";
-import { selectUsedOpponentDeckIds } from "../selectors";
+import {
+  selectOpponentDecksByUsage,
+  selectUsedOpponentDeckIds,
+} from "../selectors";
 
 export function useOpponentDecks() {
   const store = useBattlesStore();
@@ -17,5 +20,12 @@ export function useOpponentDecks() {
 export function useUsedOpponentDeckIds() {
   const store = useBattlesStore();
   const get = () => selectUsedOpponentDeckIds(store.getState());
+  return useSyncExternalStore(store.subscribe, get, get);
+}
+
+/** 対戦履歴入力の選択肢用: 使用回数が多い順の相手デッキ一覧 */
+export function useOpponentDecksByUsage() {
+  const store = useBattlesStore();
+  const get = () => selectOpponentDecksByUsage(store.getState());
   return useSyncExternalStore(store.subscribe, get, get);
 }

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, useCallback, useReducer } from "react";
 import { useOwnDecks } from "../../state/hooks/useOwnDecks";
-import { useOpponentDecks } from "../../state/hooks/useOpponentDecks";
+import {
+  useOpponentDecks,
+  useOpponentDecksByUsage,
+} from "../../state/hooks/useOpponentDecks";
 import { useTags } from "../../state/hooks/useTags";
 import { useLatestRecord, useRecords } from "../../state/hooks/useRecords";
 import { useBattlesStore } from "../../state/BattlesProvider";
@@ -46,7 +49,8 @@ export default function BattleForm({
   const [captureRatingFailed, setCaptureRatingFailed] = useState(false);
   const store = useBattlesStore();
   const { items: ownDecks, add: addOwnDeck } = useOwnDecks();
-  const { items: opponentDecks, add: addOpponentDeck } = useOpponentDecks();
+  const { add: addOpponentDeck } = useOpponentDecks();
+  const opponentDecksByUsage = useOpponentDecksByUsage();
   const { items: knownTags, add: addKnownTag } = useTags();
   const { add: addRecord } = useRecords();
   const latestRecord = useLatestRecord();
@@ -242,7 +246,7 @@ export default function BattleForm({
         value={form}
         onChange={handleFieldsChange}
         ownDecks={ownDecks}
-        opponentDecks={opponentDecks}
+        opponentDecks={opponentDecksByUsage}
         knownTags={knownTags}
         onAddOwnDeck={handleAddOwnDeck}
         onAddOpponentDeck={handleAddOpponentDeck}
