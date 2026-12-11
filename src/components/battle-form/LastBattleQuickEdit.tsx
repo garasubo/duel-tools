@@ -1,6 +1,9 @@
 import { useState, useCallback } from "react";
 import { useLatestRecord, useRecords } from "../../state/hooks/useRecords";
-import { useOpponentDecks } from "../../state/hooks/useOpponentDecks";
+import {
+  useOpponentDecks,
+  useOpponentDecksByUsage,
+} from "../../state/hooks/useOpponentDecks";
 import { getScoreBounds, getScoreLabel } from "../../utils/battleMode";
 import type { BattleMode, BattleResult, TurnOrder } from "../../types";
 import DeckSelect from "./DeckSelect";
@@ -72,7 +75,8 @@ export default function LastBattleQuickEdit() {
   const [open, setOpen] = useState(false);
   const [isCapturingRating, setIsCapturingRating] = useState(false);
   const [captureRatingFailed, setCaptureRatingFailed] = useState(false);
-  const { items: opponentDecks, add: addOpponentDeck } = useOpponentDecks();
+  const { add: addOpponentDeck } = useOpponentDecks();
+  const opponentDecksByUsage = useOpponentDecksByUsage();
   const { update: updateRecord } = useRecords();
   const latestRecord = useLatestRecord();
   const { captureRatingOnce, captureDpOnce, isCapturing } = useCaptureContext();
@@ -130,7 +134,7 @@ export default function LastBattleQuickEdit() {
         <div className="px-4 pb-4 flex flex-wrap items-end gap-3">
           <DeckSelect
             label="相手のデッキ"
-            decks={opponentDecks}
+            decks={opponentDecksByUsage}
             value={latestRecord.opponentDeckId}
             onChange={(id) =>
               updateRecord(latestRecord.id, { opponentDeckId: id })

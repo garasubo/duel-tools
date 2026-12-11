@@ -1,10 +1,11 @@
-import type { AppStorage, BattleRecord } from "../types";
+import type { AppStorage, BattleRecord, Deck } from "../types";
 
 interface DerivedSnapshot {
   latestRecord: BattleRecord | null;
   usedOwnDeckIds: ReadonlySet<string>;
   usedOpponentDeckIds: ReadonlySet<string>;
   usedTags: ReadonlySet<string>;
+  opponentDecksByUsage: Deck[];
 }
 
 const cache = new WeakMap<AppStorage, Partial<DerivedSnapshot>>();
@@ -61,4 +62,24 @@ export function selectUsedTags(state: AppStorage): ReadonlySet<string> {
   }
   slot.usedTags = set;
   return set;
+}
+
+/**
+ * 相手デッキを対戦記録での使用回数が多い順に並べる。
+ * 同数の場合は登録順を維持する。
+ */
+export function selectOpponentDecksByUsage(state: AppStorage): Deck[] {
+  const slot = getSlot(state);
+  if (slot.opponentDecksByUsage) return slot.opponentDecksByUsage;
+  const counts = new Map<string, number>();
+  for (const r of state.records) {
+    if (r.opponentDeckId === "") continue;
+    counts.set(r.opponentDeckId, (counts.get(r.opponentDeckId) ?? 0) + 1);
+  }
+  const sorted = state.opponentDecks
+    .map((deck, index) => ({ deck, index, count: counts.get(deck.id) ?? 0 }))
+    .sort((a, b) => b.count - a.count || a.index - b.index)
+    .map(({ deck }) => deck);
+  slot.opponentDecksByUsage = sorted;
+  return sorted;
 }
