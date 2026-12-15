@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchesFilter, type FilterState } from './useFilter';
-import type { BattleRecord, TurnOrder } from '../types';
+import type { BattleRecord, CoinToss, TurnOrder } from '../types';
 
 const EMPTY: FilterState = {
   ownDeckId: '',
@@ -12,35 +12,44 @@ const EMPTY: FilterState = {
   dateTo: '',
 };
 
-function record(turnOrder: TurnOrder): BattleRecord {
+function record(coinToss: CoinToss, turnOrder: TurnOrder): BattleRecord {
   return {
-    id: turnOrder,
+    id: `${coinToss}-${turnOrder}`,
     createdAt: '2026-04-01T00:00:00.000Z',
     ownDeckId: 'own',
     opponentDeckId: 'opp',
     result: 'win',
+    coinToss,
     turnOrder,
     reasonTags: [],
     memo: '',
   };
 }
 
-const all = [record('first'), record('second'), record('third')];
-const ids = (filter: FilterState) =>
-  all.filter((r) => matchesFilter(r, filter)).map((r) => r.turnOrder);
+const all = [
+  record('heads', 'first'),
+  record('heads', 'second'),
+  record('tails', 'first'),
+  record('tails', 'second'),
+];
+const ids = (filter: FilterState) => all.filter((r) => matchesFilter(r, filter)).map((r) => r.id);
 
 describe('matchesFilter', () => {
   it('条件なしなら全件', () => {
-    expect(ids(EMPTY)).toEqual(['first', 'second', 'third']);
+    expect(ids(EMPTY)).toHaveLength(4);
   });
 
-  it('コイン表は先攻のみ、コイン裏は後攻とゆずられ先攻', () => {
-    expect(ids({ ...EMPTY, coinToss: 'heads' })).toEqual(['first']);
-    expect(ids({ ...EMPTY, coinToss: 'tails' })).toEqual(['second', 'third']);
+  it('コイントスフィルタは coinToss で絞り込む', () => {
+    expect(ids({ ...EMPTY, coinToss: 'heads' })).toEqual(['heads-first', 'heads-second']);
+    expect(ids({ ...EMPTY, coinToss: 'tails' })).toEqual(['tails-first', 'tails-second']);
+  });
+
+  it('手番フィルタは turnOrder で絞り込む', () => {
+    expect(ids({ ...EMPTY, turnOrder: 'first' })).toEqual(['heads-first', 'tails-first']);
   });
 
   it('手番フィルタとは AND で組み合わさる', () => {
-    expect(ids({ ...EMPTY, coinToss: 'tails', turnOrder: 'third' })).toEqual(['third']);
-    expect(ids({ ...EMPTY, coinToss: 'heads', turnOrder: 'third' })).toEqual([]);
+    expect(ids({ ...EMPTY, coinToss: 'tails', turnOrder: 'first' })).toEqual(['tails-first']);
+    expect(ids({ ...EMPTY, coinToss: 'heads', turnOrder: 'second' })).toEqual(['heads-second']);
   });
 });

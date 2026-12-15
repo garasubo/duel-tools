@@ -1,5 +1,6 @@
 export type BattleResult = 'win' | 'loss';
-export type TurnOrder = 'first' | 'second' | 'third';
+export type TurnOrder = 'first' | 'second';
+export type CoinToss = 'heads' | 'tails';
 export type BattleMode = 'duelists-cup' | 'rated';
 export type OverlayStatId =
   | 'overall'
@@ -23,6 +24,7 @@ export interface Deck {
 }
 
 export interface DraftBattle {
+  coinToss: CoinToss | null;
   turnOrder: TurnOrder | null;
   result: BattleResult | null;
 }
@@ -31,6 +33,7 @@ export interface BattleFormState {
   ownDeckId: string;
   opponentDeckId: string;
   result: BattleResult | null;
+  coinToss: CoinToss | null;
   turnOrder: TurnOrder | null;
   reasonTags: string[];
   memo: string;
@@ -55,6 +58,7 @@ export interface BattleRecord {
   ownDeckId: string;
   opponentDeckId: string;
   result: BattleResult;
+  coinToss: CoinToss;
   turnOrder: TurnOrder;
   reasonTags: string[];
   memo: string;
@@ -69,8 +73,6 @@ export interface AppStorage {
   knownTags: string[];
   overlayStats: OverlayStatSetting[];
   panelDateFilter: PanelDateFilter;
-  // オーバーレイ/パネルの先攻勝率にゆずられ先攻を含めるか（統計ページのチェックボックスと同じ意味。既定はオン）
-  panelIncludeGrantedFirst: boolean;
 }
 
 // 記録モードの共有スナップショット。デッキ名・タグを埋め込んだ自己完結データで、

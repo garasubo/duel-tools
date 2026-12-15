@@ -5,14 +5,18 @@ import {
   useOpponentDecksByUsage,
 } from "../../state/hooks/useOpponentDecks";
 import { getScoreBounds, getScoreLabel } from "../../utils/battleMode";
-import type { BattleMode, BattleResult, TurnOrder } from "../../types";
+import type { BattleMode, BattleResult, CoinToss, TurnOrder } from "../../types";
 import DeckSelect from "./DeckSelect";
 import { useCaptureContext } from "../../capture/useCaptureContext";
 
 const TURN_ORDER_OPTIONS: { value: TurnOrder; label: string }[] = [
   { value: "first", label: "先攻" },
   { value: "second", label: "後攻" },
-  { value: "third", label: "ゆずられ先攻" },
+];
+
+const COIN_TOSS_OPTIONS: { value: CoinToss; label: string }[] = [
+  { value: "heads", label: "表" },
+  { value: "tails", label: "裏" },
 ];
 
 const RESULT_OPTIONS: { value: BattleResult; label: string }[] = [
@@ -142,6 +146,24 @@ export default function LastBattleQuickEdit() {
             onAddDeck={handleAddOpponentDeck}
             allowUnknown
           />
+          <div className="flex flex-col gap-0.5">
+            <label className="text-xs text-gray-500">コイン</label>
+            <select
+              value={latestRecord.coinToss}
+              onChange={(e) =>
+                updateRecord(latestRecord.id, {
+                  coinToss: e.target.value as CoinToss,
+                })
+              }
+              className={selectClass}
+            >
+              {COIN_TOSS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="flex flex-col gap-0.5">
             <label className="text-xs text-gray-500">手番</label>
             <select

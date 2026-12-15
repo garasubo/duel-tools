@@ -1,4 +1,4 @@
-import type { BattleRecord, BattleResult, TurnOrder } from "../../types";
+import type { BattleRecord, BattleResult, CoinToss, TurnOrder } from "../../types";
 import type { BattleFormState } from "./types";
 import {
   applyConfirmedScoreToBattleForm,
@@ -44,7 +44,7 @@ export type BattleFormAction =
       records: BattleRecord[];
       skipAutoScore: boolean;
     }
-  | { type: "captureTurnOrderDetected"; order: TurnOrder }
+  | { type: "captureTurnOrderDetected"; coinToss: CoinToss; order: TurnOrder }
   | { type: "captureScoreDetected"; score: number }
   | { type: "captureScoreConfirmed"; score: number | null }
   | { type: "manualSubmitRequested" }
@@ -106,7 +106,10 @@ export function battleFormReducer(
     }
 
     case "captureTurnOrderDetected":
-      return { ...state, form: { ...state.form, turnOrder: action.order } };
+      return {
+        ...state,
+        form: { ...state.form, coinToss: action.coinToss, turnOrder: action.order },
+      };
 
     case "captureScoreDetected":
       // 空欄時のみ反映。手動入力済みスコアは保持する。

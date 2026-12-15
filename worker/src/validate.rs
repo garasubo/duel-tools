@@ -64,9 +64,18 @@ fn validate_record(record: &Value) -> Result<(), String> {
         Some("win") | Some("loss") => {}
         _ => return Err("record.result must be win or loss".into()),
     }
+    // third（ゆずられ先攻）は旧形式。旧クライアントからの publish も受け付ける
     match obj.get("turnOrder").and_then(Value::as_str) {
         Some("first") | Some("second") | Some("third") => {}
         _ => return Err("record.turnOrder is invalid".into()),
+    }
+    // coinToss は新形式で追加された項目。旧形式では存在しない
+    match obj.get("coinToss") {
+        None => {}
+        Some(v) => match v.as_str() {
+            Some("heads") | Some("tails") => {}
+            _ => return Err("record.coinToss is invalid".into()),
+        },
     }
 
     let tags = obj
@@ -149,6 +158,30 @@ mod tests {
     #[test]
     fn rejects_bad_turn_order() {
         let body = valid_body().replace("\"turnOrder\": \"first\"", "\"turnOrder\": \"zeroth\"");
+        assert!(validate_snapshot(&body).is_err());
+    }
+
+    #[test]
+    fn accepts_coin_toss() {
+        let body = valid_body().replace(
+            "\"turnOrder\": \"first\",",
+            "\"turnOrder\": \"second\", \"coinToss\": \"heads\",",
+        );
+        assert!(validate_snapshot(&body).is_ok());
+    }
+
+    #[test]
+    fn accepts_legacy_granted_first() {
+        let body = valid_body().replace("\"turnOrder\": \"first\"", "\"turnOrder\": \"third\"");
+        assert!(validate_snapshot(&body).is_ok());
+    }
+
+    #[test]
+    fn rejects_bad_coin_toss() {
+        let body = valid_body().replace(
+            "\"turnOrder\": \"first\",",
+            "\"turnOrder\": \"first\", \"coinToss\": \"edge\",",
+        );
         assert!(validate_snapshot(&body).is_err());
     }
 

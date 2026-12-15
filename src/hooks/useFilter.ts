@@ -1,10 +1,8 @@
 import { useState, useMemo } from 'react';
-import type { BattleRecord, BattleResult, TurnOrder } from '../types';
+import type { BattleRecord, BattleResult, CoinToss, TurnOrder } from '../types';
 import { isWithinDateRange } from '../utils/dateRange';
-import { isCoinTossWin } from './useStats';
 
-// コイン表 = コイントスで先攻を取れた（first）、コイン裏 = それ以外（second / third）
-export type CoinTossFilter = 'heads' | 'tails';
+export type CoinTossFilter = CoinToss;
 
 export interface FilterState {
   ownDeckId: string;
@@ -31,9 +29,7 @@ export function matchesFilter(r: BattleRecord, filter: FilterState): boolean {
   if (filter.opponentDeckId && r.opponentDeckId !== filter.opponentDeckId) return false;
   if (filter.result && r.result !== filter.result) return false;
   if (filter.turnOrder && r.turnOrder !== filter.turnOrder) return false;
-  if (filter.coinToss && isCoinTossWin(r.turnOrder) !== (filter.coinToss === 'heads')) {
-    return false;
-  }
+  if (filter.coinToss && r.coinToss !== filter.coinToss) return false;
   if (!isWithinDateRange(r.createdAt, filter.dateFrom, filter.dateTo)) return false;
   return true;
 }

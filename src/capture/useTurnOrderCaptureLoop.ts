@@ -23,7 +23,7 @@ import type {
   TurnOrderDetectionEvent,
   TurnOrderDetectionSource,
 } from './types';
-import type { TurnOrder } from '../types';
+import type { CoinToss, TurnOrder } from '../types';
 
 // コイントス検出は200ms間隔。有効期限は最初のコイントス画面を検出してから60秒間
 //（ロビー画面に長く留まってから試合を始めても最初のコイントスを取りこぼさないため）
@@ -66,10 +66,13 @@ export interface TurnOrderCaptureLoop {
 
 export function getOpponentSelectingFallbackTurnOrder(
   badgeOrder: BadgeTurnOrder,
-): { order: TurnOrder; source: TurnOrderDetectionSource } {
-  if (badgeOrder === 'first') return { order: 'third', source: 'in-duel-badge' };
-  if (badgeOrder === 'second') return { order: 'second', source: 'in-duel-badge' };
-  return { order: 'second', source: 'opponent-timeout' };
+): { coinToss: CoinToss; order: TurnOrder; source: TurnOrderDetectionSource } {
+  // 相手が選択中の画面を見ているので、コインは裏で確定している
+  if (badgeOrder === 'first') return { coinToss: 'tails', order: 'first', source: 'in-duel-badge' };
+  if (badgeOrder === 'second') {
+    return { coinToss: 'tails', order: 'second', source: 'in-duel-badge' };
+  }
+  return { coinToss: 'tails', order: 'second', source: 'opponent-timeout' };
 }
 
 function canvasToImageLike(canvas: HTMLCanvasElement): ImageLike {
@@ -157,9 +160,10 @@ export function useTurnOrderCaptureLoop({
   }, [clearTurnOrderDetection, resetDebug, resetFrame, stop]);
 
   const publishTurnOrderDetected = useCallback(
-    (order: TurnOrder, source: TurnOrderDetectionSource) => {
+    (coinToss: CoinToss, order: TurnOrder, source: TurnOrderDetectionSource) => {
       const event = {
         id: ++turnOrderDetectionIdRef.current,
+        coinToss,
         order,
         source,
         detectedAt: Date.now(),
@@ -205,19 +209,19 @@ export function useTurnOrderCaptureLoop({
         current
           ? {
               ...current,
-              result: fallback.order,
+              result: { coinToss: fallback.coinToss, turnOrder: fallback.order },
               elapsedMs: getElapsedMs(captureStartTimeRef.current),
               updatedAt: Date.now(),
             }
           : {
               screen: null,
               opponentSelectingDetected: true,
-              result: fallback.order,
+              result: { coinToss: fallback.coinToss, turnOrder: fallback.order },
               elapsedMs: getElapsedMs(captureStartTimeRef.current),
               updatedAt: Date.now(),
             },
       );
-      publishTurnOrderDetected(fallback.order, fallback.source);
+      publishTurnOrderDetected(fallback.coinToss, fallback.order, fallback.source);
       stop();
     },
     [canvasRef, captureCurrentFrame, publishTurnOrderDetected, stop],
@@ -318,7 +322,11 @@ export function useTurnOrderCaptureLoop({
 
         if (newState.result && !turnOrderDetectedRef.current) {
           turnOrderDetectedRef.current = true;
-          publishTurnOrderDetected(newState.result, 'coin-toss-ocr');
+          publishTurnOrderDetected(
+            newState.result.coinToss,
+            newState.result.turnOrder,
+            'coin-toss-ocr',
+          );
           stop();
           return;
         }

@@ -87,16 +87,16 @@ describe("createBattlesStore", () => {
     store.subscribe(listener);
 
     expect(() =>
-      store.setDraftBattle({ turnOrder: "first", result: null }),
+      store.setDraftBattle({ coinToss: "heads", turnOrder: "first", result: null }),
     ).toThrow("set failed");
 
-    expect(store.getDraftBattle()).toEqual({ turnOrder: null, result: null });
+    expect(store.getDraftBattle()).toEqual({ coinToss: null, turnOrder: null, result: null });
     expect(listener).not.toHaveBeenCalled();
   });
 
   it("draft 削除が失敗した場合は draft を進めず通知しない", () => {
     const storage = createStorage({
-      [DRAFT_BATTLE_KEY]: draftJson({ turnOrder: "first", result: "win" }),
+      [DRAFT_BATTLE_KEY]: draftJson({ coinToss: "heads", turnOrder: "first", result: "win" }),
     });
     storage.failRemoveFor(DRAFT_BATTLE_KEY);
     const store = createBattlesStore({ storage });
@@ -104,10 +104,14 @@ describe("createBattlesStore", () => {
     store.subscribe(listener);
 
     expect(() =>
-      store.setDraftBattle({ turnOrder: null, result: null }),
+      store.setDraftBattle({ coinToss: null, turnOrder: null, result: null }),
     ).toThrow("remove failed");
 
-    expect(store.getDraftBattle()).toEqual({ turnOrder: "first", result: "win" });
+    expect(store.getDraftBattle()).toEqual({
+      coinToss: "heads",
+      turnOrder: "first",
+      result: "win",
+    });
     expect(listener).not.toHaveBeenCalled();
   });
 
@@ -132,10 +136,42 @@ describe("createBattlesStore", () => {
     const listener = vi.fn();
     store.subscribe(listener);
 
-    storage.setItem(DRAFT_BATTLE_KEY, draftJson({ turnOrder: "second", result: "loss" }));
+    storage.setItem(
+      DRAFT_BATTLE_KEY,
+      draftJson({ coinToss: "heads", turnOrder: "second", result: "loss" }),
+    );
     store.syncExternalStorageChange(DRAFT_BATTLE_KEY);
 
-    expect(store.getDraftBattle()).toEqual({ turnOrder: "second", result: "loss" });
+    expect(store.getDraftBattle()).toEqual({
+      coinToss: "heads",
+      turnOrder: "second",
+      result: "loss",
+    });
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("旧形式の draft（coinToss なし、third）を新形式に変換して読み込む", () => {
+    const legacy = (turnOrder: string, result: string | null) =>
+      createBattlesStore({
+        storage: createStorage({
+          [DRAFT_BATTLE_KEY]: JSON.stringify({ turnOrder, result }),
+        }),
+      }).getDraftBattle();
+
+    expect(legacy("first", "win")).toEqual({
+      coinToss: "heads",
+      turnOrder: "first",
+      result: "win",
+    });
+    expect(legacy("second", null)).toEqual({
+      coinToss: "tails",
+      turnOrder: "second",
+      result: null,
+    });
+    expect(legacy("third", "loss")).toEqual({
+      coinToss: "tails",
+      turnOrder: "first",
+      result: "loss",
+    });
   });
 });

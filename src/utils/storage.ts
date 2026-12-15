@@ -1,5 +1,6 @@
-import type { AppStorage, PanelDateFilter, PanelDateFilterType } from '../types';
+import type { AppStorage, BattleRecord, PanelDateFilter, PanelDateFilterType } from '../types';
 import { normalizeOverlayStatSettings } from './overlayStats';
+import { normalizeTurnAndCoin } from './turnOrder';
 
 const PANEL_DATE_FILTER_TYPES: PanelDateFilterType[] = ['none', 'today', 'last7days', 'last30days', 'since'];
 
@@ -13,6 +14,18 @@ function normalizePanelDateFilter(value: unknown): PanelDateFilter {
   return { type, sinceDate };
 }
 
+// 旧形式（turnOrder: first/second/third、coinToss なし）の記録を新形式に変換する。
+// 解釈できない値の記録はそのまま残す。
+function migrateRecord(record: BattleRecord): BattleRecord {
+  if (typeof record !== 'object' || record === null) return record;
+  const normalized = normalizeTurnAndCoin(record.turnOrder, record.coinToss);
+  if (!normalized) return record;
+  if (normalized.turnOrder === record.turnOrder && normalized.coinToss === record.coinToss) {
+    return record;
+  }
+  return { ...record, ...normalized };
+}
+
 export function createDefaultStorage(): AppStorage {
   return {
     records: [],
@@ -21,7 +34,6 @@ export function createDefaultStorage(): AppStorage {
     knownTags: [],
     overlayStats: normalizeOverlayStatSettings(undefined),
     panelDateFilter: { type: 'none' },
-    panelIncludeGrantedFirst: true,
   };
 }
 
@@ -34,7 +46,7 @@ export function normalizeStorage(value: unknown): AppStorage {
 
   const parsed = value as Partial<AppStorage>;
   return {
-    records: Array.isArray(parsed.records) ? parsed.records : defaults.records,
+    records: Array.isArray(parsed.records) ? parsed.records.map(migrateRecord) : defaults.records,
     ownDecks: Array.isArray(parsed.ownDecks)
       ? parsed.ownDecks
       : defaults.ownDecks,
@@ -46,9 +58,5 @@ export function normalizeStorage(value: unknown): AppStorage {
       : defaults.knownTags,
     overlayStats: normalizeOverlayStatSettings(parsed.overlayStats),
     panelDateFilter: normalizePanelDateFilter(parsed.panelDateFilter),
-    panelIncludeGrantedFirst:
-      typeof parsed.panelIncludeGrantedFirst === 'boolean'
-        ? parsed.panelIncludeGrantedFirst
-        : defaults.panelIncludeGrantedFirst,
   };
 }

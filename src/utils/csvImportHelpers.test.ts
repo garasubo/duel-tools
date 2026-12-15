@@ -3,7 +3,10 @@ import { parseCsvImport } from "./csvImportHelpers";
 import { buildCsvString } from "./csvHelpers";
 import type { BattleRecord, Deck } from "../types";
 
+// 旧形式（コイン列なし）のヘッダ
 const HEADERS = '"日時","自分のデッキ","相手のデッキ","手番","結果","モード","スコア","タグ","メモ"';
+const NEW_HEADERS =
+  '"日時","自分のデッキ","相手のデッキ","コイン","手番","結果","モード","スコア","タグ","メモ"';
 
 function makeCsv(...dataLines: string[]): string {
   return [HEADERS, ...dataLines].join("\r\n");
@@ -20,6 +23,7 @@ describe("parseCsvImport", () => {
     const row = result.rows[0];
     expect(row.ownDeckName).toBe("青眼の白龍");
     expect(row.opponentDeckName).toBe("ブラック・マジシャン");
+    expect(row.coinToss).toBe("heads");
     expect(row.turnOrder).toBe("first");
     expect(row.result).toBe("win");
     expect(row.battleMode).toBeUndefined();
@@ -47,14 +51,50 @@ describe("parseCsvImport", () => {
       '"2026/03/28 19:00","青眼の白龍","ブラック・マジシャン","後攻","×","","","",""';
     const result = parseCsvImport(makeCsv(line));
     expect(result.rows[0].result).toBe("loss");
+    expect(result.rows[0].coinToss).toBe("tails");
     expect(result.rows[0].turnOrder).toBe("second");
   });
 
-  it("「ゆずられ先攻」をthirdに変換できる", () => {
+  it("旧形式の「ゆずられ先攻」はコイン裏・先攻に変換できる", () => {
     const line =
       '"2026/03/28 19:00","青眼の白龍","ブラック・マジシャン","ゆずられ先攻","○","","","",""';
     const result = parseCsvImport(makeCsv(line));
-    expect(result.rows[0].turnOrder).toBe("third");
+    expect(result.rows[0].coinToss).toBe("tails");
+    expect(result.rows[0].turnOrder).toBe("first");
+  });
+
+  it("コイン列があればコインと手番を別々に読み込む", () => {
+    const csv = [
+      NEW_HEADERS,
+      '"2026/03/28 19:00","青眼の白龍","ブラック・マジシャン","表","後攻","○","","","",""',
+      '"2026/03/28 19:10","青眼の白龍","ブラック・マジシャン","裏","先攻","×","","","",""',
+    ].join("\r\n");
+    const result = parseCsvImport(csv);
+    expect(result.errors).toHaveLength(0);
+    expect(result.rows.map((r) => [r.coinToss, r.turnOrder])).toEqual([
+      ["heads", "second"],
+      ["tails", "first"],
+    ]);
+  });
+
+  it("コイン列が空欄なら手番から補う", () => {
+    const csv = [
+      NEW_HEADERS,
+      '"2026/03/28 19:00","青眼の白龍","ブラック・マジシャン","","後攻","○","","","",""',
+    ].join("\r\n");
+    const result = parseCsvImport(csv);
+    expect(result.rows[0].coinToss).toBe("tails");
+    expect(result.rows[0].turnOrder).toBe("second");
+  });
+
+  it("コイン列の値が不正な行はエラーになる", () => {
+    const csv = [
+      NEW_HEADERS,
+      '"2026/03/28 19:00","青眼の白龍","ブラック・マジシャン","縦","先攻","○","","","",""',
+    ].join("\r\n");
+    const result = parseCsvImport(csv);
+    expect(result.rows).toHaveLength(0);
+    expect(result.errors).toHaveLength(1);
   });
 
   it("モードとスコアをパースできる", () => {
@@ -135,7 +175,8 @@ describe("parseCsvImport", () => {
       ownDeckId: "own-1",
       opponentDeckId: "opp-1",
       result: "win",
-      turnOrder: "first",
+      coinToss: "heads",
+      turnOrder: "second",
       battleMode: "duelists-cup",
       score: 5000,
       reasonTags: ["有利展開", "ミスなし"],
@@ -149,7 +190,8 @@ describe("parseCsvImport", () => {
     expect(row.ownDeckName).toBe("青眼の白龍");
     expect(row.opponentDeckName).toBe("ブラック・マジシャン");
     expect(row.result).toBe("win");
-    expect(row.turnOrder).toBe("first");
+    expect(row.coinToss).toBe("heads");
+    expect(row.turnOrder).toBe("second");
     expect(row.battleMode).toBe("duelists-cup");
     expect(row.score).toBe(5000);
     expect(row.reasonTags).toEqual(["有利展開", "ミスなし"]);

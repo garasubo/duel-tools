@@ -2,15 +2,37 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultStorage, normalizeStorage } from './storage';
 
 describe('normalizeStorage', () => {
-  it('panelIncludeGrantedFirst は既定でオン、boolean 以外は既定値に戻す', () => {
-    expect(createDefaultStorage().panelIncludeGrantedFirst).toBe(true);
-    expect(normalizeStorage({}).panelIncludeGrantedFirst).toBe(true);
-    expect(normalizeStorage({ panelIncludeGrantedFirst: false }).panelIncludeGrantedFirst).toBe(
-      false,
+  it('廃止した panelIncludeGrantedFirst は読み込み時に捨てる', () => {
+    expect(normalizeStorage({ panelIncludeGrantedFirst: false })).not.toHaveProperty(
+      'panelIncludeGrantedFirst',
     );
-    expect(normalizeStorage({ panelIncludeGrantedFirst: 'yes' }).panelIncludeGrantedFirst).toBe(
-      true,
-    );
+  });
+
+  it('旧形式の記録（coinToss なし、third）を新形式に変換する', () => {
+    const base = {
+      createdAt: '2026-04-01T00:00:00.000Z',
+      ownDeckId: 'own',
+      opponentDeckId: 'opp',
+      result: 'win',
+      reasonTags: [],
+      memo: '',
+    };
+    const storage = normalizeStorage({
+      records: [
+        { ...base, id: 'a', turnOrder: 'first' },
+        { ...base, id: 'b', turnOrder: 'second' },
+        { ...base, id: 'c', turnOrder: 'third' },
+        { ...base, id: 'd', turnOrder: 'second', coinToss: 'heads' },
+      ],
+    });
+
+    expect(storage.records.map((r) => [r.id, r.coinToss, r.turnOrder])).toEqual([
+      ['a', 'heads', 'first'],
+      ['b', 'tails', 'second'],
+      ['c', 'tails', 'first'],
+      ['d', 'heads', 'second'],
+    ]);
+    expect(storage.records[0]).toEqual({ ...base, id: 'a', coinToss: 'heads', turnOrder: 'first' });
   });
 
   it('空の入力ではoverlay設定を含むデフォルト値を返す', () => {

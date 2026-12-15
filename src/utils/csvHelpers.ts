@@ -1,7 +1,7 @@
 import type { BattleRecord, Deck } from "../types";
 import { formatDate } from "./formatDate";
 import { battleModeLabel } from "./battleMode";
-import { turnOrderLabel } from "./turnOrder";
+import { coinTossLabel, turnOrderLabel } from "./turnOrder";
 
 const RESULT_LABELS: Record<string, string> = {
   win: "○",
@@ -24,6 +24,7 @@ export function buildCsvString(
     "日時",
     "自分のデッキ",
     "相手のデッキ",
+    "コイン",
     "手番",
     "結果",
     "モード",
@@ -37,6 +38,7 @@ export function buildCsvString(
     r.opponentDeckId === ""
       ? "不明"
       : (opponentDeckMap.get(r.opponentDeckId) ?? r.opponentDeckId),
+    coinTossLabel[r.coinToss] ?? r.coinToss,
     turnOrderLabel[r.turnOrder] ?? r.turnOrder,
     RESULT_LABELS[r.result] ?? r.result,
     r.battleMode !== undefined ? (battleModeLabel[r.battleMode] ?? r.battleMode) : "",

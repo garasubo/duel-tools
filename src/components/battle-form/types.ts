@@ -7,6 +7,7 @@ export const EMPTY_BATTLE_FORM_STATE: BattleFormState = {
   ownDeckId: "",
   opponentDeckId: "",
   result: null,
+  coinToss: null,
   turnOrder: null,
   reasonTags: [],
   memo: "",
@@ -18,6 +19,7 @@ export function isBattleFormValid(state: BattleFormState): boolean {
   return (
     state.ownDeckId !== "" &&
     state.result !== null &&
+    state.coinToss !== null &&
     state.turnOrder !== null
   );
 }

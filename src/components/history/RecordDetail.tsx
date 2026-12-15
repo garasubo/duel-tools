@@ -9,7 +9,7 @@ import { useTags } from "../../state/hooks/useTags";
 import { useRecords } from "../../state/hooks/useRecords";
 import { formatDate } from "../../utils/formatDate";
 import { battleModeLabel, getScoreLabel } from "../../utils/battleMode";
-import { turnOrderLabel } from "../../utils/turnOrder";
+import { coinTossLabel, turnOrderLabel } from "../../utils/turnOrder";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
 import Badge from "../ui/Badge";
@@ -98,6 +98,12 @@ export default function RecordDetail({
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p className="text-xs text-gray-500 mb-0.5">コイン</p>
+              <p className="font-medium text-gray-800">
+                {coinTossLabel[record.coinToss]}
+              </p>
+            </div>
             <div>
               <p className="text-xs text-gray-500 mb-0.5">手番</p>
               <p className="font-medium text-gray-800">

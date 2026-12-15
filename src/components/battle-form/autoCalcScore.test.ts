@@ -9,6 +9,7 @@ function record(partial: Partial<BattleRecord>): BattleRecord {
     ownDeckId: "o",
     opponentDeckId: "p",
     result: "win",
+    coinToss: "heads",
     turnOrder: "first",
     reasonTags: [],
     memo: "",

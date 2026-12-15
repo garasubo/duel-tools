@@ -16,6 +16,7 @@ const filledForm: BattleFormState = {
   ownDeckId: 'own-1',
   opponentDeckId: 'opponent-1',
   result: 'win',
+  coinToss: 'heads',
   turnOrder: 'first',
   reasonTags: ['ミス'],
   memo: 'memo',
@@ -29,6 +30,7 @@ const latestRecord: BattleRecord = {
   ownDeckId: 'own-1',
   opponentDeckId: 'opponent-1',
   result: 'loss',
+  coinToss: 'tails',
   turnOrder: 'second',
   reasonTags: ['事故'],
   memo: 'latest',
@@ -79,6 +81,7 @@ describe('battle-form state helpers', () => {
     const next = createNextBattleFormState({
       ...filledForm,
       result: 'loss',
+      coinToss: 'tails',
       turnOrder: 'second',
     });
 
@@ -151,6 +154,7 @@ describe('applyConfirmedScoreToBattleForm', () => {
       ownDeckId: 'own-1',
       opponentDeckId: 'opponent-manual',
       result: 'win',
+      coinToss: 'heads',
       turnOrder: 'first',
       battleMode: 'rated',
     };
@@ -169,6 +173,7 @@ describe('applyConfirmedScoreToBattleForm', () => {
       ownDeckId: 'own-1',
       opponentDeckId: 'opponent-1',
       result: 'loss',
+      coinToss: 'tails',
       turnOrder: 'second',
       battleMode: 'duelists-cup',
       score: '49000',

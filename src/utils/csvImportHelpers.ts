@@ -1,12 +1,13 @@
-import type { BattleMode, BattleResult, TurnOrder } from "../types";
+import type { BattleMode, BattleResult, CoinToss, TurnOrder } from "../types";
 import { battleModeFromLabel } from "./battleMode";
-import { turnOrderFromLabel } from "./turnOrder";
+import { coinTossFromLabel, legacyTurnOrderFromLabel, normalizeTurnAndCoin } from "./turnOrder";
 
 export interface CsvImportRow {
   createdAt: string;
   ownDeckName: string;
   opponentDeckName: string;
   result: BattleResult;
+  coinToss: CoinToss;
   turnOrder: TurnOrder;
   battleMode?: BattleMode;
   score?: number;
@@ -29,7 +30,6 @@ const RESULT_MAP: Record<string, BattleResult> = {
   "×": "loss",
 };
 
-const TURN_ORDER_MAP: Record<string, TurnOrder> = turnOrderFromLabel;
 const BATTLE_MODE_MAP: Record<string, BattleMode> = battleModeFromLabel;
 
 /** RFC 4180 に準拠した1行分のフィールドをパースする */
@@ -98,6 +98,7 @@ export function parseCsvImport(csvText: string): CsvImportResult {
   const iDate = idx("日時");
   const iOwn = idx("自分のデッキ");
   const iOpp = idx("相手のデッキ");
+  const iCoin = idx("コイン");
   const iTurn = idx("手番");
   const iResult = idx("結果");
   const iMode = idx("モード");
@@ -131,16 +132,36 @@ export function parseCsvImport(csvText: string): CsvImportResult {
       continue;
     }
 
-    // 必須: 手番
+    // 必須: 手番（旧形式の「ゆずられ先攻」も受け付ける）
     const turnRaw = get(iTurn);
-    const turnOrder = TURN_ORDER_MAP[turnRaw];
-    if (!turnOrder) {
+    const legacyTurnOrder = legacyTurnOrderFromLabel[turnRaw];
+    if (!legacyTurnOrder) {
       errors.push({
         row: rowNum,
         message: `手番の値が不正です: "${turnRaw}"`,
       });
       continue;
     }
+
+    // コイン（旧形式の CSV には列が無い。空欄なら手番から旧ルールで補う）
+    const coinRaw = get(iCoin);
+    const coinTossRaw = coinRaw !== "" ? coinTossFromLabel[coinRaw] : undefined;
+    if (coinRaw !== "" && coinTossRaw === undefined) {
+      errors.push({
+        row: rowNum,
+        message: `コインの値が不正です: "${coinRaw}"`,
+      });
+      continue;
+    }
+    const turnAndCoin = normalizeTurnAndCoin(legacyTurnOrder, coinTossRaw);
+    if (!turnAndCoin) {
+      errors.push({
+        row: rowNum,
+        message: `手番の値が不正です: "${turnRaw}"`,
+      });
+      continue;
+    }
+    const { coinToss, turnOrder } = turnAndCoin;
 
     // 日時
     const dateRaw = get(iDate);
@@ -193,6 +214,7 @@ export function parseCsvImport(csvText: string): CsvImportResult {
       ownDeckName,
       opponentDeckName,
       result,
+      coinToss,
       turnOrder,
       battleMode,
       score,

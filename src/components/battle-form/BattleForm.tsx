@@ -73,8 +73,12 @@ export default function BattleForm({
   // 入力途中のコイントス結果・勝敗を共有ストアへ公開し、簡易戦績パネルと
   // 別ウィンドウのオーバーレイの両方に試合数・コイン勝率・全体/先攻/後攻を反映する。
   useEffect(() => {
-    store.setDraftBattle({ turnOrder: form.turnOrder, result: form.result });
-  }, [form.turnOrder, form.result, store]);
+    store.setDraftBattle({
+      coinToss: form.coinToss,
+      turnOrder: form.turnOrder,
+      result: form.result,
+    });
+  }, [form.coinToss, form.turnOrder, form.result, store]);
 
   // 記録タブを離れて再マウントされても入力途中フォームを失わないよう、
   // フォーム全体を共有ストアのメモリ上スタッシュへ退避する。
@@ -84,7 +88,7 @@ export default function BattleForm({
 
   // 記録タブを離れたら入力途中表示を残さない。
   useEffect(
-    () => () => store.setDraftBattle({ turnOrder: null, result: null }),
+    () => () => store.setDraftBattle({ coinToss: null, turnOrder: null, result: null }),
     [store],
   );
 
@@ -100,6 +104,7 @@ export default function BattleForm({
       ownDeckId: pending.ownDeckId,
       opponentDeckId: pending.opponentDeckId,
       result: pending.result!,
+      coinToss: pending.coinToss!,
       turnOrder: pending.turnOrder!,
       reasonTags: pending.reasonTags,
       memo: pending.memo,
@@ -108,7 +113,7 @@ export default function BattleForm({
     });
     // 保存済みレコードへ反映するのと同じバッチで入力途中分をクリアし、
     // 簡易戦績の一瞬の二重計上を防ぐ。
-    store.setDraftBattle({ turnOrder: null, result: null });
+    store.setDraftBattle({ coinToss: null, turnOrder: null, result: null });
     onRecordSaved?.();
     captureLog("battle-form", `submitForm: recorded ${pending.result}, form reset (result→null)`);
     dispatch({ type: "recordSaved" });
@@ -160,13 +165,23 @@ export default function BattleForm({
 
   const suggestedTurnOrderId = suggestedTurnOrder?.id;
   const suggestedTurnOrderValue = suggestedTurnOrder?.order;
+  const suggestedCoinTossValue = suggestedTurnOrder?.coinToss;
   useEffect(() => {
-    if (!suggestedTurnOrderId || !suggestedTurnOrderValue) return;
+    if (!suggestedTurnOrderId || !suggestedTurnOrderValue || !suggestedCoinTossValue) return;
     queueMicrotask(() => {
-      dispatch({ type: "captureTurnOrderDetected", order: suggestedTurnOrderValue });
+      dispatch({
+        type: "captureTurnOrderDetected",
+        coinToss: suggestedCoinTossValue,
+        order: suggestedTurnOrderValue,
+      });
       onSuggestedTurnOrderConsumed?.();
     });
-  }, [suggestedTurnOrderId, suggestedTurnOrderValue, onSuggestedTurnOrderConsumed]);
+  }, [
+    suggestedTurnOrderId,
+    suggestedTurnOrderValue,
+    suggestedCoinTossValue,
+    onSuggestedTurnOrderConsumed,
+  ]);
 
   useEffect(() => {
     if (suggestedScore == null) return;
@@ -189,8 +204,11 @@ export default function BattleForm({
   const isValid = isBattleFormValid(form);
 
   function handleFieldsChange(patch: Partial<BattleFormState>) {
-    // turnOrder を手動解除したら turn order 検出を再開する（既存挙動を維持）。
-    if (patch.turnOrder === null && form.turnOrder !== null) {
+    // コインまたは手番を手動解除したら turn order 検出を再開する。
+    if (
+      (patch.turnOrder === null && form.turnOrder !== null) ||
+      (patch.coinToss === null && form.coinToss !== null)
+    ) {
       onTurnOrderCleared?.();
     }
     dispatch({ type: "manualPatch", patch });

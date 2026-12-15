@@ -11,7 +11,6 @@ const RESULT_OPTIONS: { value: BattleResult; label: string }[] = [
 const TURN_ORDER_OPTIONS: { value: TurnOrder; label: string }[] = [
   { value: 'first', label: '先攻' },
   { value: 'second', label: '後攻' },
-  { value: 'third', label: 'ゆずられ先攻' },
 ];
 
 const COIN_TOSS_OPTIONS: { value: CoinTossFilter; label: string }[] = [

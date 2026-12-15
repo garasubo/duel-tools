@@ -18,6 +18,8 @@ function makeRecord(
     opponentDeckId: 'deck-opp',
     reasonTags: [],
     memo: '',
+    // コイン未指定のときは手番から補う（先攻=表、後攻=裏）
+    coinToss: overrides.turnOrder === 'first' ? 'heads' : 'tails',
     ...overrides,
   };
 }
@@ -118,18 +120,17 @@ describe('computeOpponentDeckStats', () => {
     expect(stats[stats.length - 1].deckName).toBe('不明');
   });
 
-  it('includeGrantedFirst=trueでゆずられ先攻が先攻に含まれる', () => {
+  it('コイン裏・先攻も先攻に含まれ、コイン裏に数えられる', () => {
     const records = [
-      makeRecord({ result: 'win', turnOrder: 'third', opponentDeckId: 'opp-a' }),
-      makeRecord({ result: 'win', turnOrder: 'first', opponentDeckId: 'opp-a' }),
+      makeRecord({ result: 'win', coinToss: 'tails', turnOrder: 'first', opponentDeckId: 'opp-a' }),
+      makeRecord({ result: 'win', coinToss: 'heads', turnOrder: 'first', opponentDeckId: 'opp-a' }),
     ];
 
-    const without = computeOpponentDeckStats(records, opponentDecks, false);
-    expect(without[0].asFirst.total).toBe(1);
-
-    const withGranted = computeOpponentDeckStats(records, opponentDecks, true);
-    expect(withGranted[0].asFirst.total).toBe(2);
-    expect(withGranted[0].asFirst.win).toBe(2);
+    const stats = computeOpponentDeckStats(records, opponentDecks);
+    expect(stats[0].asFirst.total).toBe(2);
+    expect(stats[0].asFirst.win).toBe(2);
+    expect(stats[0].coinHeads.total).toBe(1);
+    expect(stats[0].coinTails.total).toBe(1);
   });
 
   it('対戦データが無いとき空配列を返す', () => {
@@ -149,8 +150,9 @@ describe('applyDraftToOverlayStats', () => {
     coinToss: { win: 2, loss: 2, total: 4, winRate: 0.5 } as WinLoss,
   };
 
-  it('入力途中が空(null,null)のとき確定値をそのまま返す', () => {
+  it('入力途中が空のとき確定値をそのまま返す', () => {
     const result = applyDraftToOverlayStats(confirmedCount, baseStats, {
+      coinToss: null,
       turnOrder: null,
       result: null,
     });
@@ -161,9 +163,10 @@ describe('applyDraftToOverlayStats', () => {
     expect(result.coinToss).toEqual(baseStats.coinToss);
   });
 
-  it('コイントスのみ(先攻・勝敗未入力)は試合数とコインのみ反映', () => {
+  it('コイン表のみ(手番・勝敗未入力)は試合数とコインのみ反映', () => {
     const result = applyDraftToOverlayStats(confirmedCount, baseStats, {
-      turnOrder: 'first',
+      coinToss: 'heads',
+      turnOrder: null,
       result: null,
     });
     expect(result.matchCount).toBe(5);
@@ -178,8 +181,20 @@ describe('applyDraftToOverlayStats', () => {
     expect(result.asSecond).toEqual(baseStats.asSecond);
   });
 
-  it('先攻・勝ちのとき全体と先攻にも反映される', () => {
+  it('手番のみ(コイン・勝敗未入力)は試合数のみ反映', () => {
     const result = applyDraftToOverlayStats(confirmedCount, baseStats, {
+      coinToss: null,
+      turnOrder: 'first',
+      result: null,
+    });
+    expect(result.matchCount).toBe(5);
+    expect(result.coinToss).toEqual(baseStats.coinToss);
+    expect(result.asFirst).toEqual(baseStats.asFirst);
+  });
+
+  it('コイン表・先攻・勝ちのとき全体と先攻にも反映される', () => {
+    const result = applyDraftToOverlayStats(confirmedCount, baseStats, {
+      coinToss: 'heads',
       turnOrder: 'first',
       result: 'win',
     });
@@ -197,8 +212,9 @@ describe('applyDraftToOverlayStats', () => {
     expect(result.coinTails).toEqual(baseStats.coinTails);
   });
 
-  it('後攻・負けのとき全体と後攻にも反映される', () => {
+  it('コイン裏・後攻・負けのとき全体と後攻にも反映される', () => {
     const result = applyDraftToOverlayStats(confirmedCount, baseStats, {
+      coinToss: 'tails',
       turnOrder: 'second',
       result: 'loss',
     });
@@ -214,73 +230,72 @@ describe('applyDraftToOverlayStats', () => {
     expect(result.coinHeads).toEqual(baseStats.coinHeads);
   });
 
-  it('勝敗のみ(turnOrder未入力)は試合数と全体のみ反映', () => {
+  it('勝敗のみ(コイン・手番未入力)は試合数と全体のみ反映', () => {
     const result = applyDraftToOverlayStats(confirmedCount, baseStats, {
+      coinToss: null,
       turnOrder: null,
       result: 'win',
     });
     expect(result.matchCount).toBe(5);
     expect(result.overall.win).toBe(3);
     expect(result.overall.total).toBe(5);
-    // turnOrder 未確定なのでコイン/先攻/後攻は不変
+    // コイン・手番が未確定なのでコイン/先攻/後攻は不変
     expect(result.coinToss).toEqual(baseStats.coinToss);
+    expect(result.coinHeads).toEqual(baseStats.coinHeads);
+    expect(result.coinTails).toEqual(baseStats.coinTails);
     expect(result.asFirst).toEqual(baseStats.asFirst);
     expect(result.asSecond).toEqual(baseStats.asSecond);
   });
 
-  it('ゆずられ先攻はincludeGrantedFirst=trueで先攻に・コインは負け扱い', () => {
-    const result = applyDraftToOverlayStats(
-      confirmedCount,
-      baseStats,
-      { turnOrder: 'third', result: 'win' },
-      true,
-    );
+  it('コイン裏・先攻・勝ちは先攻とコイン裏に反映され、コインは負け扱い', () => {
+    const result = applyDraftToOverlayStats(confirmedCount, baseStats, {
+      coinToss: 'tails',
+      turnOrder: 'first',
+      result: 'win',
+    });
     expect(result.asFirst.win).toBe(2);
     expect(result.asFirst.total).toBe(3);
     expect(result.coinToss.loss).toBe(3);
+    expect(result.coinTails.win).toBe(2);
+    expect(result.coinTails.total).toBe(3);
     expect(result.asSecond).toEqual(baseStats.asSecond);
+    expect(result.coinHeads).toEqual(baseStats.coinHeads);
   });
 
-  it('ゆずられ先攻はincludeGrantedFirstに関わらずコイン裏に反映される', () => {
-    for (const includeGrantedFirst of [false, true]) {
-      const result = applyDraftToOverlayStats(
-        confirmedCount,
-        baseStats,
-        { turnOrder: 'third', result: 'win' },
-        includeGrantedFirst,
-      );
-      expect(result.coinTails.win).toBe(2);
-      expect(result.coinTails.total).toBe(3);
-      expect(result.coinHeads).toEqual(baseStats.coinHeads);
-    }
+  it('コイン表・後攻・勝ちは後攻とコイン表に反映される', () => {
+    const result = applyDraftToOverlayStats(confirmedCount, baseStats, {
+      coinToss: 'heads',
+      turnOrder: 'second',
+      result: 'win',
+    });
+    expect(result.asSecond.win).toBe(2);
+    expect(result.coinHeads.win).toBe(2);
+    expect(result.coinToss.win).toBe(3);
+    expect(result.asFirst).toEqual(baseStats.asFirst);
+    expect(result.coinTails).toEqual(baseStats.coinTails);
   });
 });
 
 describe('calcBreakdown', () => {
   const records = [
-    makeRecord({ result: 'win', turnOrder: 'first' }),
-    makeRecord({ result: 'loss', turnOrder: 'first' }),
-    makeRecord({ result: 'win', turnOrder: 'second' }),
-    makeRecord({ result: 'loss', turnOrder: 'second' }),
-    makeRecord({ result: 'win', turnOrder: 'third' }),
+    makeRecord({ result: 'win', coinToss: 'heads', turnOrder: 'first' }),
+    makeRecord({ result: 'loss', coinToss: 'heads', turnOrder: 'first' }),
+    makeRecord({ result: 'win', coinToss: 'tails', turnOrder: 'second' }),
+    makeRecord({ result: 'loss', coinToss: 'tails', turnOrder: 'second' }),
+    makeRecord({ result: 'win', coinToss: 'tails', turnOrder: 'first' }),
+    makeRecord({ result: 'loss', coinToss: 'heads', turnOrder: 'second' }),
   ];
 
-  it('コイン表は先攻（first）のみ、コイン裏は後攻とゆずられ先攻', () => {
+  it('コイン表/裏は coinToss で分け、合計が全体と一致する', () => {
     const b = calcBreakdown(records);
-    expect(b.coinHeads).toEqual({ win: 1, loss: 1, total: 2, winRate: 0.5 });
+    expect(b.coinHeads).toEqual({ win: 1, loss: 2, total: 3, winRate: 1 / 3 });
     expect(b.coinTails).toEqual({ win: 2, loss: 1, total: 3, winRate: 2 / 3 });
-  });
-
-  it('コイン表/裏は includeGrantedFirst の影響を受けず、合計が全体と一致する', () => {
-    const b = calcBreakdown(records, true);
-    expect(b.coinHeads.total).toBe(2);
-    expect(b.coinTails.total).toBe(3);
     expect(b.coinHeads.total + b.coinTails.total).toBe(records.length);
   });
 
-  it('先攻/後攻は includeGrantedFirst に従う', () => {
-    expect(calcBreakdown(records).asFirst.total).toBe(2);
-    expect(calcBreakdown(records, true).asFirst.total).toBe(3);
-    expect(calcBreakdown(records, true).asSecond.total).toBe(2);
+  it('先攻/後攻は turnOrder で分け、合計が全体と一致する', () => {
+    const b = calcBreakdown(records);
+    expect(b.asFirst).toEqual({ win: 2, loss: 1, total: 3, winRate: 2 / 3 });
+    expect(b.asSecond).toEqual({ win: 1, loss: 2, total: 3, winRate: 1 / 3 });
   });
 });

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { BattleRecord, Deck, DraftBattle, TurnOrder } from '../types';
+import type { BattleRecord, CoinToss, Deck, DraftBattle } from '../types';
 
 export interface WinLoss {
   win: number;
@@ -9,8 +9,8 @@ export interface WinLoss {
 }
 
 // 勝敗の内訳。先攻/後攻（手番）とコイン表/裏（コイントスの勝敗）の2系統を持つ。
-// - asFirst/asSecond: ゆずられ先攻は includeGrantedFirst が true のときだけ先攻に含める（後攻には含めない）
-// - coinHeads/coinTails: コイントスで先攻を取れた試合（first）が表、それ以外（second/third）が裏
+// - asFirst/asSecond: turnOrder で分ける
+// - coinHeads/coinTails: coinToss で分ける
 export interface WinLossBreakdown {
   asFirst: WinLoss;
   asSecond: WinLoss;
@@ -46,30 +46,22 @@ export function calcWLD(records: BattleRecord[]): WinLoss {
   return { win, loss, total, winRate };
 }
 
-function isCountedAsFirst(turnOrder: TurnOrder, includeGrantedFirst: boolean): boolean {
-  return turnOrder === 'first' || (includeGrantedFirst && turnOrder === 'third');
-}
-
-export function calcBreakdown(
-  records: BattleRecord[],
-  includeGrantedFirst = false,
-): WinLossBreakdown {
+export function calcBreakdown(records: BattleRecord[]): WinLossBreakdown {
   return {
-    asFirst: calcWLD(records.filter((r) => isCountedAsFirst(r.turnOrder, includeGrantedFirst))),
+    asFirst: calcWLD(records.filter((r) => r.turnOrder === 'first')),
     asSecond: calcWLD(records.filter((r) => r.turnOrder === 'second')),
-    coinHeads: calcWLD(records.filter((r) => isCoinTossWin(r.turnOrder))),
-    coinTails: calcWLD(records.filter((r) => !isCoinTossWin(r.turnOrder))),
+    coinHeads: calcWLD(records.filter((r) => isCoinTossWin(r.coinToss))),
+    coinTails: calcWLD(records.filter((r) => !isCoinTossWin(r.coinToss))),
   };
 }
 
 // 相手デッキ単位で勝率を集計する。
 // - opponentDecks に登録されていない id（空文字 or 削除済み）はすべて「不明」バケットへ集約する。
-// - 先攻/後攻の振り分けは deckStats と同一ロジック（includeGrantedFirst を尊重）。
+// - 先攻/後攻・コイン表/裏の振り分けは deckStats と同一ロジック。
 // - 試合数の降順（頻度順）でソートする。ただし「不明」は頻度に関わらず常に最下部に置く。0件のデッキは含めない。
 export function computeOpponentDeckStats(
   records: BattleRecord[],
   opponentDecks: Deck[],
-  includeGrantedFirst = false,
 ): OpponentDeckStat[] {
   const knownIds = new Set(opponentDecks.map((d) => d.id));
   const groups = new Map<string, BattleRecord[]>();
@@ -91,7 +83,7 @@ export function computeOpponentDeckStats(
       deckId,
       deckName,
       overall: calcWLD(recs),
-      ...calcBreakdown(recs, includeGrantedFirst),
+      ...calcBreakdown(recs),
     });
   }
 
@@ -104,9 +96,9 @@ export function computeOpponentDeckStats(
   return stats;
 }
 
-// コイントスは「先攻を取れたか」で勝敗を分類する（先攻=win、後攻/ゆずられ先攻=loss）。
-export function isCoinTossWin(turnOrder: TurnOrder): boolean {
-  return turnOrder === 'first';
+// コイントスは表=勝ち、裏=負けとして数える。
+export function isCoinTossWin(coinToss: CoinToss): boolean {
+  return coinToss === 'heads';
 }
 
 // 集計値に1件（win または loss）を加えて再計算する。
@@ -128,34 +120,32 @@ export interface OverlayStatsValues {
 }
 
 // 確定済み（保存済み）の集計値に、入力途中（未保存）の一戦を「決まっている項目だけ」加える。
-// - turnOrder が決まればコイン勝率に、result が決まれば全体/先攻/後攻/コイン表/コイン裏に反映する。
-// - 試合数は対戦が進行中（turnOrder か result のどちらかが入力済み）なら +1。
+// - coinToss が決まればコイン勝率に、result が決まれば全体に反映する。
+// - result と turnOrder が決まれば先攻/後攻に、result と coinToss が決まればコイン表/コイン裏に反映する。
+// - 試合数は対戦が進行中（coinToss・turnOrder・result のどれかが入力済み）なら +1。
 export function applyDraftToOverlayStats(
   confirmedCount: number,
   stats: Omit<OverlayStatsValues, 'matchCount'>,
   draft: DraftBattle,
-  includeGrantedFirst = false,
 ): OverlayStatsValues {
   let { overall, asFirst, asSecond, coinHeads, coinTails, coinToss } = stats;
-  const active = draft.turnOrder !== null || draft.result !== null;
+  const active = draft.coinToss !== null || draft.turnOrder !== null || draft.result !== null;
 
-  if (draft.turnOrder) {
-    coinToss = addToWinLoss(coinToss, isCoinTossWin(draft.turnOrder));
+  if (draft.coinToss) {
+    coinToss = addToWinLoss(coinToss, isCoinTossWin(draft.coinToss));
   }
   if (draft.result) {
     const isWin = draft.result === 'win';
     overall = addToWinLoss(overall, isWin);
-    if (draft.turnOrder && isCountedAsFirst(draft.turnOrder, includeGrantedFirst)) {
+    if (draft.turnOrder === 'first') {
       asFirst = addToWinLoss(asFirst, isWin);
     } else if (draft.turnOrder === 'second') {
       asSecond = addToWinLoss(asSecond, isWin);
     }
-    if (draft.turnOrder) {
-      if (isCoinTossWin(draft.turnOrder)) {
-        coinHeads = addToWinLoss(coinHeads, isWin);
-      } else {
-        coinTails = addToWinLoss(coinTails, isWin);
-      }
+    if (draft.coinToss === 'heads') {
+      coinHeads = addToWinLoss(coinHeads, isWin);
+    } else if (draft.coinToss === 'tails') {
+      coinTails = addToWinLoss(coinTails, isWin);
     }
   }
 
@@ -174,17 +164,13 @@ export function useStats(
   records: BattleRecord[],
   ownDecks: Deck[],
   opponentDecks: Deck[],
-  includeGrantedFirst = false,
 ) {
   const overall = useMemo(() => calcWLD(records), [records]);
 
-  const breakdown = useMemo(
-    () => calcBreakdown(records, includeGrantedFirst),
-    [records, includeGrantedFirst],
-  );
+  const breakdown = useMemo(() => calcBreakdown(records), [records]);
 
   const coinToss = useMemo((): WinLoss => {
-    const win = records.filter((r) => isCoinTossWin(r.turnOrder)).length;
+    const win = records.filter((r) => isCoinTossWin(r.coinToss)).length;
     const loss = records.length - win;
     const total = records.length;
     return { win, loss, total, winRate: total > 0 ? win / total : 0 };
@@ -197,14 +183,14 @@ export function useStats(
         deckId: deck.id,
         deckName: deck.name,
         overall: calcWLD(deckRecords),
-        ...calcBreakdown(deckRecords, includeGrantedFirst),
+        ...calcBreakdown(deckRecords),
       };
     });
-  }, [records, ownDecks, includeGrantedFirst]);
+  }, [records, ownDecks]);
 
   const opponentDeckStats = useMemo(
-    () => computeOpponentDeckStats(records, opponentDecks, includeGrantedFirst),
-    [records, opponentDecks, includeGrantedFirst],
+    () => computeOpponentDeckStats(records, opponentDecks),
+    [records, opponentDecks],
   );
 
   const matchupCells = useMemo((): MatchupCell[] => {

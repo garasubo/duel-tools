@@ -5,22 +5,25 @@ import {
 } from './useTurnOrderCaptureLoop';
 
 describe('getOpponentSelectingFallbackTurnOrder', () => {
-  it('相手選択後のバッジ first はゆずられ先攻として扱う', () => {
+  it('相手選択後のバッジ first はコイン裏・先攻として扱う', () => {
     expect(getOpponentSelectingFallbackTurnOrder('first')).toEqual({
-      order: 'third',
+      coinToss: 'tails',
+      order: 'first',
       source: 'in-duel-badge',
     });
   });
 
-  it('相手選択後のバッジ second は後攻として扱う', () => {
+  it('相手選択後のバッジ second はコイン裏・後攻として扱う', () => {
     expect(getOpponentSelectingFallbackTurnOrder('second')).toEqual({
+      coinToss: 'tails',
       order: 'second',
       source: 'in-duel-badge',
     });
   });
 
-  it('バッジ判定に失敗したらタイムアウトの後攻に戻す', () => {
+  it('バッジ判定に失敗したらタイムアウトのコイン裏・後攻に戻す', () => {
     expect(getOpponentSelectingFallbackTurnOrder(null)).toEqual({
+      coinToss: 'tails',
       order: 'second',
       source: 'opponent-timeout',
     });

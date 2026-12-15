@@ -85,9 +85,9 @@ describe('updateCoinTossState', () => {
     expect(updateCoinTossState(INITIAL_COIN_TOSS_STATE, null)).toEqual(INITIAL_COIN_TOSS_STATE);
   });
 
-  it('user-selecting → result=first', () => {
+  it('user-selecting → コイン表・先攻', () => {
     const s = updateCoinTossState(INITIAL_COIN_TOSS_STATE, 'user-selecting');
-    expect(s.result).toBe('first');
+    expect(s.result).toEqual({ coinToss: 'heads', turnOrder: 'first' });
   });
 
   it('opponent-selecting → opponentSelectingDetected=true', () => {
@@ -96,32 +96,32 @@ describe('updateCoinTossState', () => {
     expect(s.result).toBeNull();
   });
 
-  it('opponent-selecting → you-are-first → result=third（ゆずられ先攻）', () => {
+  it('opponent-selecting → you-are-first → コイン裏・先攻', () => {
     let s = updateCoinTossState(INITIAL_COIN_TOSS_STATE, 'opponent-selecting');
     s = updateCoinTossState(s, 'you-are-first');
-    expect(s.result).toBe('third');
+    expect(s.result).toEqual({ coinToss: 'tails', turnOrder: 'first' });
   });
 
-  it('opponent-selecting → you-are-second → result=second', () => {
+  it('opponent-selecting → you-are-second → コイン裏・後攻', () => {
     let s = updateCoinTossState(INITIAL_COIN_TOSS_STATE, 'opponent-selecting');
     s = updateCoinTossState(s, 'you-are-second');
-    expect(s.result).toBe('second');
+    expect(s.result).toEqual({ coinToss: 'tails', turnOrder: 'second' });
   });
 
-  it('you-are-first のみ（opponent-selecting なし）→ result=first', () => {
+  it('you-are-first のみ（opponent-selecting なし）→ コイン表・先攻', () => {
     const s = updateCoinTossState(INITIAL_COIN_TOSS_STATE, 'you-are-first');
-    expect(s.result).toBe('first');
+    expect(s.result).toEqual({ coinToss: 'heads', turnOrder: 'first' });
   });
 
-  it('you-are-second のみ → result=second', () => {
+  it('you-are-second のみ → コイン裏・後攻', () => {
     const s = updateCoinTossState(INITIAL_COIN_TOSS_STATE, 'you-are-second');
-    expect(s.result).toBe('second');
+    expect(s.result).toEqual({ coinToss: 'tails', turnOrder: 'second' });
   });
 
   it('result が確定後は変化しない', () => {
     let s = updateCoinTossState(INITIAL_COIN_TOSS_STATE, 'user-selecting');
     s = updateCoinTossState(s, 'opponent-selecting');
-    expect(s.result).toBe('first'); // 確定後も変わらない
+    expect(s.result).toEqual({ coinToss: 'heads', turnOrder: 'first' }); // 確定後も変わらない
   });
 });
 

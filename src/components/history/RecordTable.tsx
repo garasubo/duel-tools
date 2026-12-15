@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { BattleRecord, BattleResult, TurnOrder } from "../../types";
+import type { BattleRecord, BattleResult, CoinToss, TurnOrder } from "../../types";
 import { formatDate } from "../../utils/formatDate";
 import { getScoreBounds } from "../../utils/battleMode";
 import { useOwnDecks } from "../../state/hooks/useOwnDecks";
@@ -18,7 +18,11 @@ const RESULT_OPTIONS: { value: BattleResult; label: string }[] = [
 const TURN_ORDER_OPTIONS: { value: TurnOrder; label: string }[] = [
   { value: "first", label: "先攻" },
   { value: "second", label: "後攻" },
-  { value: "third", label: "ゆずられ先攻" },
+];
+
+const COIN_TOSS_OPTIONS: { value: CoinToss; label: string }[] = [
+  { value: "heads", label: "表" },
+  { value: "tails", label: "裏" },
 ];
 
 export interface RecordTableProps {
@@ -97,7 +101,7 @@ export default function RecordTable({
       start: chunkIndex * CHUNK_SIZE + 1,
       end: chunkIndex * CHUNK_SIZE + chunk.length,
       wins: chunk.filter((r) => r.result === "win").length,
-      coin_wins: chunk.filter((r) => r.turnOrder === "first").length,
+      coin_wins: chunk.filter((r) => r.coinToss === "heads").length,
       size: chunk.length,
     };
   });
@@ -112,6 +116,9 @@ export default function RecordTable({
             </th>
             <th className="px-3 py-2 font-medium text-gray-600 whitespace-nowrap w-12">
               結果
+            </th>
+            <th className="px-3 py-2 font-medium text-gray-600 whitespace-nowrap w-12">
+              コイン
             </th>
             <th className="px-3 py-2 font-medium text-gray-600 whitespace-nowrap w-14">
               手番
@@ -180,6 +187,19 @@ export default function RecordTable({
                         }
                         onCancel={cancel}
                         renderDisplay={() => <Badge result={record.result} />}
+                        editable={!readOnly}
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-gray-700 whitespace-nowrap">
+                      <EditableSelectCell
+                        value={record.coinToss}
+                        options={COIN_TOSS_OPTIONS}
+                        isEditing={isEditing(record.id, "coinToss")}
+                        onActivate={() => activate(record.id, "coinToss")}
+                        onSave={(v) =>
+                          save(record, { coinToss: v as CoinToss })
+                        }
+                        onCancel={cancel}
                         editable={!readOnly}
                       />
                     </td>

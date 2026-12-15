@@ -78,18 +78,13 @@ export function OverlayStatsPanel({ variant }: { variant: 'overlay' | 'panel' })
   const { items: records } = useRecords();
   const { items: ownDecks } = useOwnDecks();
   const { items: opponentDecks } = useOpponentDecks();
-  const {
-    stats: overlayStatSettings,
-    dateFilter: panelDateFilter,
-    includeGrantedFirst,
-  } = useOverlaySettings();
+  const { stats: overlayStatSettings, dateFilter: panelDateFilter } = useOverlaySettings();
   const draftBattle = useDraftBattle();
   const filteredRecords = filterRecordsByDate(records, panelDateFilter);
   const { overall, asFirst, asSecond, coinHeads, coinTails, coinToss } = useStats(
     filteredRecords,
     ownDecks,
     opponentDecks,
-    includeGrantedFirst,
   );
   const dark = variant === 'overlay';
 
@@ -107,7 +102,6 @@ export function OverlayStatsPanel({ variant }: { variant: 'overlay' | 'panel' })
     filteredRecords.length,
     { overall, asFirst, asSecond, coinHeads, coinTails, coinToss },
     draftBattle,
-    includeGrantedFirst,
   );
 
   const winLossStatMap: Record<Exclude<OverlayStatId, 'matchCount'>, WinLoss> = {

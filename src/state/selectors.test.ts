@@ -9,6 +9,7 @@ function record(id: string, opponentDeckId: string): BattleRecord {
     ownDeckId: "own-1",
     opponentDeckId,
     result: "win",
+    coinToss: "heads",
     turnOrder: "first",
     reasonTags: [],
     memo: "",

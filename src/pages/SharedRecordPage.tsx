@@ -181,10 +181,9 @@ function SharedDashboard() {
   const { items: ownDecks } = useOwnDecks();
   const { items: opponentDecks } = useOpponentDecks();
   const [splitMode, setSplitMode] = useState<StatsSplitMode>('coin');
-  const [includeGrantedFirst, setIncludeGrantedFirst] = useState(false);
   const { filter, filtered, updateFilter, resetFilter } = useFilter(records);
   const { overall, breakdown, deckStats, opponentDeckStats, matchupCells } =
-    useStats(filtered, ownDecks, opponentDecks, includeGrantedFirst);
+    useStats(filtered, ownDecks, opponentDecks);
 
   if (records.length === 0) {
     return (
@@ -211,11 +210,8 @@ function SharedDashboard() {
         opponentDecks={opponentDecks}
       />
       <StatsSplitControls
-        idPrefix="shared"
         mode={splitMode}
         onModeChange={setSplitMode}
-        includeGrantedFirst={includeGrantedFirst}
-        onIncludeGrantedFirstChange={setIncludeGrantedFirst}
       />
       <OverallSummaryCard overall={overall} breakdown={breakdown} splitMode={splitMode} />
       <OpponentDeckDistribution opponentDeckStats={opponentDeckStats} />

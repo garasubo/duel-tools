@@ -2,12 +2,11 @@ import ToggleButton, {
   ToggleButtonGroup,
 } from "../ui/ToggleButton";
 import type { TurnOrder } from "../../types";
-import { getNextTurnOrderSelection } from "./turnOrderSelection";
+import { getNextToggleSelection } from "./turnOrderSelection";
 
 const OPTIONS: { value: TurnOrder; label: string }[] = [
   { value: "first", label: "先攻" },
   { value: "second", label: "後攻" },
-  { value: "third", label: "ゆずられ先攻" },
 ];
 
 export interface TurnOrderSelectorProps {
@@ -27,7 +26,7 @@ export default function TurnOrderSelector({
           <ToggleButton
             key={opt.value}
             isSelected={value === opt.value}
-            onClick={() => onChange(getNextTurnOrderSelection(value, opt.value))}
+            onClick={() => onChange(getNextToggleSelection(value, opt.value))}
           >
             {opt.label}
           </ToggleButton>

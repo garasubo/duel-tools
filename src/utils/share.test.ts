@@ -14,6 +14,7 @@ function makeRecord(overrides: Partial<BattleRecord> = {}): BattleRecord {
     ownDeckId: 'own-1',
     opponentDeckId: 'opp-1',
     result: 'win',
+    coinToss: 'heads',
     turnOrder: 'first',
     reasonTags: ['先攻有利'],
     memo: 'メモ',
@@ -117,6 +118,27 @@ describe('normalizeSharedSnapshot', () => {
     const result = normalizeSharedSnapshot(snap);
     expect(result?.records).toHaveLength(1);
     expect(result?.records[0].id).toBe('r1');
+  });
+
+  it('旧形式の record（coinToss なし、third）を新形式に変換する', () => {
+    const legacy = (id: string, turnOrder: string) => {
+      const { coinToss: _coinToss, ...rest } = makeRecord({ id });
+      return { ...rest, turnOrder };
+    };
+    const snap = {
+      version: 1,
+      createdAt: '2026-07-01T10:00:00.000Z',
+      records: [legacy('a', 'first'), legacy('b', 'second'), legacy('c', 'third')],
+      ownDecks: [{ id: 'own-1', name: '自デッキA' }],
+      opponentDecks: [{ id: 'opp-1', name: '相手デッキX' }],
+      knownTags: ['先攻有利'],
+    };
+    const result = normalizeSharedSnapshot(snap);
+    expect(result?.records.map((r) => [r.id, r.coinToss, r.turnOrder])).toEqual([
+      ['a', 'heads', 'first'],
+      ['b', 'tails', 'second'],
+      ['c', 'tails', 'first'],
+    ]);
   });
 
   it('title をラウンドトリップで保持する', () => {

@@ -98,6 +98,7 @@ export function reduceImportRecords(
       ownDeckId,
       opponentDeckId,
       result: row.result,
+      coinToss: row.coinToss,
       turnOrder: row.turnOrder,
       ...(row.battleMode !== undefined ? { battleMode: row.battleMode } : {}),
       ...(row.score !== undefined ? { score: row.score } : {}),
@@ -210,12 +211,4 @@ export function reduceSetPanelDateFilter(
   filter: PanelDateFilter,
 ): AppStorage {
   return { ...state, panelDateFilter: filter };
-}
-
-export function reduceSetPanelIncludeGrantedFirst(
-  state: AppStorage,
-  value: boolean,
-): AppStorage {
-  if (state.panelIncludeGrantedFirst === value) return state;
-  return { ...state, panelIncludeGrantedFirst: value };
 }

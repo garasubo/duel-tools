@@ -9,6 +9,7 @@ import ToggleButton, { ToggleButtonGroup } from "../ui/ToggleButton";
 import DeckSelect from "./DeckSelect";
 import ResultSelector from "./ResultSelector";
 import TurnOrderSelector from "./TurnOrderSelector";
+import CoinTossSelector from "./CoinTossSelector";
 import TagInput from "./TagInput";
 import MemoInput from "./MemoInput";
 import type { BattleFormState } from "./types";
@@ -80,10 +81,16 @@ export default function BattleFields({
         allowUnknown
       />
 
-      <TurnOrderSelector
-        value={value.turnOrder}
-        onChange={(turnOrder) => onChange({ turnOrder })}
-      />
+      <div className="flex flex-wrap items-end gap-4">
+        <CoinTossSelector
+          value={value.coinToss}
+          onChange={(coinToss) => onChange({ coinToss })}
+        />
+        <TurnOrderSelector
+          value={value.turnOrder}
+          onChange={(turnOrder) => onChange({ turnOrder })}
+        />
+      </div>
 
       <ResultSelector value={value.result} onChange={handleResult} />
 

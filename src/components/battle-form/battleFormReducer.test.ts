@@ -23,6 +23,7 @@ const ratedValidManualOpponent: BattleFormState = {
   ownDeckId: "own-1",
   opponentDeckId: "opponent-manual",
   result: "win",
+  coinToss: "heads",
   turnOrder: "first",
   battleMode: "rated",
 };
@@ -32,6 +33,7 @@ const dcValidManualOpponent: BattleFormState = {
   ownDeckId: "own-1",
   opponentDeckId: "opponent-manual",
   result: "loss",
+  coinToss: "tails",
   turnOrder: "second",
   battleMode: "duelists-cup",
 };
@@ -101,7 +103,7 @@ describe("battleFormReducer", () => {
   describe("captureResultDetected（勝敗の自動検出）", () => {
     it("対戦モード未選択で valid なら即保存対象を立てる（自動送信）", () => {
       const next = battleFormReducer(
-        makeState({ ownDeckId: "own-1", turnOrder: "first" }),
+        makeState({ ownDeckId: "own-1", coinToss: "heads", turnOrder: "first" }),
         {
           type: "captureResultDetected",
           result: "win",
@@ -118,7 +120,7 @@ describe("battleFormReducer", () => {
 
     it("レート戦は勝敗確定だけでは保存対象を立てない（スコア確定待ち）", () => {
       const next = battleFormReducer(
-        makeState({ ownDeckId: "own-1", turnOrder: "first", battleMode: "rated" }),
+        makeState({ ownDeckId: "own-1", coinToss: "heads", turnOrder: "first", battleMode: "rated" }),
         {
           type: "captureResultDetected",
           result: "win",
@@ -136,6 +138,7 @@ describe("battleFormReducer", () => {
       const next = battleFormReducer(
         makeState({
           ownDeckId: "own-1",
+          coinToss: "heads",
           turnOrder: "first",
           battleMode: "duelists-cup",
         }),
@@ -153,7 +156,7 @@ describe("battleFormReducer", () => {
 
     it("suggestedScore が来ていれば空欄時に同時反映する", () => {
       const next = battleFormReducer(
-        makeState({ ownDeckId: "own-1", turnOrder: "first", battleMode: "rated" }),
+        makeState({ ownDeckId: "own-1", coinToss: "heads", turnOrder: "first", battleMode: "rated" }),
         {
           type: "captureResultDetected",
           result: "win",
@@ -171,7 +174,7 @@ describe("battleFormReducer", () => {
     it("レート戦で result 自動検出後に手動で loss に変えると、確定時の保存も loss", () => {
       // 1) 勝敗自動検出（rated なので保存対象は立たない）
       const afterDetect = battleFormReducer(
-        makeState({ ownDeckId: "own-1", turnOrder: "first", battleMode: "rated" }),
+        makeState({ ownDeckId: "own-1", coinToss: "heads", turnOrder: "first", battleMode: "rated" }),
         {
           type: "captureResultDetected",
           result: "win",
@@ -251,11 +254,13 @@ describe("battleFormReducer", () => {
   });
 
   describe("captureTurnOrderDetected / manualPatch", () => {
-    it("captureTurnOrderDetected は turnOrder を設定する", () => {
+    it("captureTurnOrderDetected はコインと手番を設定する", () => {
       const next = battleFormReducer(makeState({}), {
         type: "captureTurnOrderDetected",
+        coinToss: "tails",
         order: "first",
       });
+      expect(next.form.coinToss).toBe("tails");
       expect(next.form.turnOrder).toBe("first");
     });
 
@@ -273,7 +278,7 @@ describe("battleFormReducer", () => {
     it("勝敗だけ反映し、保存対象は立てない", () => {
       const records: BattleRecord[] = [];
       const next = battleFormReducer(
-        makeState({ ownDeckId: "own-1", turnOrder: "first" }),
+        makeState({ ownDeckId: "own-1", coinToss: "heads", turnOrder: "first" }),
         {
           type: "capturePreviewResultDetected",
           result: "win",

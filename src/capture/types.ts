@@ -1,4 +1,5 @@
-import type { TurnOrder } from '../types';
+import type { CoinToss, TurnOrder } from '../types';
+import type { CoinTossDetectionResult } from './coinTossState';
 import type { CoinTossScreen } from './coinTossDetect';
 
 export interface ROI {
@@ -25,6 +26,7 @@ export type TurnOrderDetectionSource = 'coin-toss-ocr' | 'opponent-timeout' | 'i
 
 export interface TurnOrderDetectionEvent {
   id: number;
+  coinToss: CoinToss;
   order: TurnOrder;
   source: TurnOrderDetectionSource;
   detectedAt: number;
@@ -33,7 +35,7 @@ export interface TurnOrderDetectionEvent {
 export interface CoinTossDebugInfo {
   screen: CoinTossScreen | null;
   opponentSelectingDetected: boolean;
-  result: TurnOrder | null;
+  result: CoinTossDetectionResult | null;
   elapsedMs: number;
   updatedAt: number;
 }

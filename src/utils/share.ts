@@ -5,9 +5,9 @@ import type {
   BattleResult,
   Deck,
   SharedSnapshot,
-  TurnOrder,
 } from '../types';
 import { createDefaultStorage } from './storage';
+import { normalizeTurnAndCoin } from './turnOrder';
 import { SHARE_TITLE_MAX_LENGTH } from './constants';
 import {
   selectUsedOpponentDeckIds,
@@ -16,7 +16,6 @@ import {
 } from '../state/selectors';
 
 const RESULTS: BattleResult[] = ['win', 'loss'];
-const TURN_ORDERS: TurnOrder[] = ['first', 'second', 'third'];
 const BATTLE_MODES: BattleMode[] = ['duelists-cup', 'rated'];
 
 /**
@@ -63,14 +62,16 @@ function normalizeDeck(value: unknown): Deck | null {
 function normalizeRecord(value: unknown): BattleRecord | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
+  // 旧形式（turnOrder: third、coinToss なし）のスナップショットも新形式に変換する
+  const turnAndCoin = normalizeTurnAndCoin(v.turnOrder, v.coinToss);
   if (
+    !turnAndCoin ||
     typeof v.id !== 'string' ||
     typeof v.createdAt !== 'string' ||
     typeof v.ownDeckId !== 'string' ||
     typeof v.opponentDeckId !== 'string' ||
     typeof v.memo !== 'string' ||
     !RESULTS.includes(v.result as BattleResult) ||
-    !TURN_ORDERS.includes(v.turnOrder as TurnOrder) ||
     !isStringArray(v.reasonTags)
   ) {
     return null;
@@ -82,7 +83,8 @@ function normalizeRecord(value: unknown): BattleRecord | null {
     ownDeckId: v.ownDeckId,
     opponentDeckId: v.opponentDeckId,
     result: v.result as BattleResult,
-    turnOrder: v.turnOrder as TurnOrder,
+    coinToss: turnAndCoin.coinToss,
+    turnOrder: turnAndCoin.turnOrder,
     reasonTags: v.reasonTags,
     memo: v.memo,
   };

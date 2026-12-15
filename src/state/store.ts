@@ -8,6 +8,7 @@ import type {
   PanelDateFilter,
 } from "../types";
 import { DRAFT_BATTLE_KEY, STORAGE_KEY } from "../utils/constants";
+import { normalizeTurnAndCoin } from "../utils/turnOrder";
 import {
   createDefaultStorage,
   normalizeStorage,
@@ -25,7 +26,6 @@ import {
   reduceRenameTag,
   reduceSetOverlayStats,
   reduceSetPanelDateFilter,
-  reduceSetPanelIncludeGrantedFirst,
   reduceUpdateDeck,
   reduceUpdateRecord,
   type NewRecord,
@@ -58,7 +58,7 @@ function saveStorage(state: AppStorage, storage: StorageLike | undefined): void 
   storage?.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-const EMPTY_DRAFT_BATTLE: DraftBattle = { turnOrder: null, result: null };
+const EMPTY_DRAFT_BATTLE: DraftBattle = { coinToss: null, turnOrder: null, result: null };
 
 function loadDraftBattle(storage: StorageLike | undefined): DraftBattle {
   if (!storage) return EMPTY_DRAFT_BATTLE;
@@ -66,13 +66,14 @@ function loadDraftBattle(storage: StorageLike | undefined): DraftBattle {
     const raw = storage.getItem(DRAFT_BATTLE_KEY);
     if (!raw) return EMPTY_DRAFT_BATTLE;
     const parsed = JSON.parse(raw) as Partial<DraftBattle>;
-    const turnOrder = parsed?.turnOrder;
     const result = parsed?.result;
+    // 旧形式（turnOrder: third、coinToss なし）も新形式に変換する
+    const turnAndCoin = normalizeTurnAndCoin(parsed?.turnOrder, parsed?.coinToss);
+    const coinToss = parsed?.coinToss;
     return {
-      turnOrder:
-        turnOrder === "first" || turnOrder === "second" || turnOrder === "third"
-          ? turnOrder
-          : null,
+      coinToss:
+        turnAndCoin?.coinToss ?? (coinToss === "heads" || coinToss === "tails" ? coinToss : null),
+      turnOrder: turnAndCoin?.turnOrder ?? null,
       result: result === "win" || result === "loss" ? result : null,
     };
   } catch {
@@ -104,7 +105,6 @@ export interface BattlesStore {
 
   setOverlayStats(stats: OverlayStatSetting[]): void;
   setPanelDateFilter(filter: PanelDateFilter): void;
-  setPanelIncludeGrantedFirst(value: boolean): void;
 
   getDraftBattle(): DraftBattle;
   setDraftBattle(value: DraftBattle): void;
@@ -139,7 +139,7 @@ export function createBattlesStore(
   }
 
   function persistDraftBattle(value: DraftBattle) {
-    if (value.turnOrder === null && value.result === null) {
+    if (value.coinToss === null && value.turnOrder === null && value.result === null) {
       storage?.removeItem(DRAFT_BATTLE_KEY);
     } else {
       storage?.setItem(DRAFT_BATTLE_KEY, JSON.stringify(value));
@@ -225,13 +225,11 @@ export function createBattlesStore(
     setPanelDateFilter(filter) {
       commit(reduceSetPanelDateFilter(state, filter));
     },
-    setPanelIncludeGrantedFirst(value) {
-      commit(reduceSetPanelIncludeGrantedFirst(state, value));
-    },
 
     getDraftBattle: () => draftBattle,
     setDraftBattle(value) {
       if (
+        value.coinToss === draftBattle.coinToss &&
         value.turnOrder === draftBattle.turnOrder &&
         value.result === draftBattle.result
       ) {

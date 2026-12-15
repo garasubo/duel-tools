@@ -6,19 +6,13 @@ const MODE_OPTIONS: { value: StatsSplitMode; label: string }[] = [
 ];
 
 interface StatsSplitControlsProps {
-  idPrefix: string;
   mode: StatsSplitMode;
   onModeChange: (mode: StatsSplitMode) => void;
-  includeGrantedFirst: boolean;
-  onIncludeGrantedFirstChange: (value: boolean) => void;
 }
 
 export default function StatsSplitControls({
-  idPrefix,
   mode,
   onModeChange,
-  includeGrantedFirst,
-  onIncludeGrantedFirstChange,
 }: StatsSplitControlsProps) {
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -42,23 +36,6 @@ export default function StatsSplitControls({
           ))}
         </div>
       </div>
-      {mode === 'turn' && (
-        <div className="flex items-center gap-2">
-          <input
-            id={`${idPrefix}-include-granted-first`}
-            type="checkbox"
-            checked={includeGrantedFirst}
-            onChange={(e) => onIncludeGrantedFirstChange(e.target.checked)}
-            className="w-4 h-4 accent-brand-action"
-          />
-          <label
-            htmlFor={`${idPrefix}-include-granted-first`}
-            className="text-sm text-gray-600 select-none cursor-pointer"
-          >
-            ゆずられ先攻を先攻に含める
-          </label>
-        </div>
-      )}
     </div>
   );
 }

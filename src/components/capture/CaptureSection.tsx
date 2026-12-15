@@ -236,11 +236,14 @@ export default function CaptureSection() {
           <div className="text-xs text-gray-500 font-mono break-all">
             Coin: screen={coinTossDebug?.screen ?? 'null'} / opponent=
             {coinTossDebug?.opponentSelectingDetected ? 'true' : 'false'} / result=
-            {coinTossDebug?.result ?? 'null'} / elapsed=
+            {coinTossDebug?.result
+              ? `${coinTossDebug.result.coinToss}/${coinTossDebug.result.turnOrder}`
+              : 'null'}{' '}
+            / elapsed=
             {coinTossDebug ? `${coinTossDebug.elapsedMs}ms` : '-'} / updated=
             {coinTossDebug ? new Date(coinTossDebug.updatedAt).toLocaleTimeString() : '-'} / accepted=
             {turnOrderDetection
-              ? `${turnOrderDetection.order}:${turnOrderDetection.source}#${turnOrderDetection.id}`
+              ? `${turnOrderDetection.coinToss}/${turnOrderDetection.order}:${turnOrderDetection.source}#${turnOrderDetection.id}`
               : 'null'}
           </div>
           {(profileStats.length > 0 || profileFps.length > 0) && (

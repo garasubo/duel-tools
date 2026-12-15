@@ -11,6 +11,7 @@ const record: BattleRecord = {
   ownDeckId: 'own-1',
   opponentDeckId: 'opp-1',
   result: 'win',
+  coinToss: 'heads',
   turnOrder: 'first',
   reasonTags: ['有利展開', 'ミスなし'],
   memo: 'メモ内容',
@@ -25,7 +26,9 @@ describe('buildCsvString', () => {
   it('ヘッダー行が正しい', () => {
     const csv = buildCsvString([], ownDecks, opponentDecks);
     const firstLine = csv.slice(1).split('\r\n')[0];
-    expect(firstLine).toBe('"日時","自分のデッキ","相手のデッキ","手番","結果","モード","スコア","タグ","メモ"');
+    expect(firstLine).toBe(
+      '"日時","自分のデッキ","相手のデッキ","コイン","手番","結果","モード","スコア","タグ","メモ"',
+    );
   });
 
   it('デッキ名・結果・手番が日本語に変換される', () => {
@@ -34,7 +37,7 @@ describe('buildCsvString', () => {
     expect(dataLine).toContain('"青眼の白龍"');
     expect(dataLine).toContain('"ブラック・マジシャン"');
     expect(dataLine).toContain('"○"');
-    expect(dataLine).toContain('"先攻"');
+    expect(dataLine).toContain('"表","先攻"');
   });
 
   it('タグはスペース区切りで結合される', () => {
