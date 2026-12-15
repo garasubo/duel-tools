@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { useLatestRecord, useRecords } from "../../state/hooks/useRecords";
+import { useOwnDecks } from "../../state/hooks/useOwnDecks";
 import {
   useOpponentDecks,
   useOpponentDecksByUsage,
@@ -41,9 +42,9 @@ function ScoreInput({ initialValue, mode, onChange, onCaptureRating, isCapturing
   }
 
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col gap-0.5">
       <label className="text-xs text-gray-500">{getScoreLabel(mode)}</label>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <input
           type="number"
           value={initialValue}
@@ -79,6 +80,7 @@ export default function LastBattleQuickEdit() {
   const [open, setOpen] = useState(false);
   const [isCapturingRating, setIsCapturingRating] = useState(false);
   const [captureRatingFailed, setCaptureRatingFailed] = useState(false);
+  const { items: ownDecks, add: addOwnDeck } = useOwnDecks();
   const { add: addOpponentDeck } = useOpponentDecks();
   const opponentDecksByUsage = useOpponentDecksByUsage();
   const { update: updateRecord } = useRecords();
@@ -113,7 +115,7 @@ export default function LastBattleQuickEdit() {
   }
 
   return (
-    <div className="mx-4 my-3 rounded-xl border border-gray-200 bg-white max-w-lg">
+    <div className="mx-4 my-3 max-w-3xl rounded-xl border border-gray-200 bg-white">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -136,16 +138,30 @@ export default function LastBattleQuickEdit() {
       </button>
       {open && (
         <div className="px-4 pb-4 flex flex-wrap items-end gap-3">
-          <DeckSelect
-            label="相手のデッキ"
-            decks={opponentDecksByUsage}
-            value={latestRecord.opponentDeckId}
-            onChange={(id) =>
-              updateRecord(latestRecord.id, { opponentDeckId: id })
-            }
-            onAddDeck={handleAddOpponentDeck}
-            allowUnknown
-          />
+          <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+            <DeckSelect
+              label="自分のデッキ"
+              decks={ownDecks}
+              value={latestRecord.ownDeckId}
+              onChange={(id) => {
+                if (id) updateRecord(latestRecord.id, { ownDeckId: id });
+              }}
+              onAddDeck={(name) => {
+                const deck = addOwnDeck(name);
+                updateRecord(latestRecord.id, { ownDeckId: deck.id });
+              }}
+            />
+            <DeckSelect
+              label="相手のデッキ"
+              decks={opponentDecksByUsage}
+              value={latestRecord.opponentDeckId}
+              onChange={(id) =>
+                updateRecord(latestRecord.id, { opponentDeckId: id })
+              }
+              onAddDeck={handleAddOpponentDeck}
+              allowUnknown
+            />
+          </div>
           <div className="flex flex-col gap-0.5">
             <label className="text-xs text-gray-500">コイン</label>
             <select
