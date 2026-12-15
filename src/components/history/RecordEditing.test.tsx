@@ -4,6 +4,7 @@ import { BattlesProvider } from '../../state/BattlesProvider';
 import type { BattleRecord } from '../../types';
 import RecordDetail from './RecordDetail';
 import RecordTable from './RecordTable';
+import EditableDeckCell from './cells/EditableDeckCell';
 
 const record: BattleRecord = {
   id: 'record-1',
@@ -61,5 +62,24 @@ describe('履歴の編集導線', () => {
 
     expect(html).not.toContain('aria-label="編集"');
     expect(html).not.toContain('aria-label="戦績を編集"');
+  });
+
+  it('デッキのセル編集では新しいデッキを追加する選択肢を表示する', () => {
+    const html = renderToStaticMarkup(
+      <EditableDeckCell
+        value=""
+        decks={[{ id: 'deck-1', name: 'デッキA' }]}
+        emptyLabel="不明"
+        isEditing
+        onActivate={() => undefined}
+        onSave={() => undefined}
+        onCancel={() => undefined}
+        onAddDeck={(name) => ({ id: 'new', name })}
+      />,
+    );
+
+    expect(html).toContain('>不明</option>');
+    expect(html).toContain('>デッキA</option>');
+    expect(html).toContain('+ 新しいデッキを追加');
   });
 });

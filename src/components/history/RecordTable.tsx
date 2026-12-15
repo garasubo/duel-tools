@@ -9,6 +9,7 @@ import Badge from "../ui/Badge";
 import TagChip from "../ui/TagChip";
 import EditableSelectCell from "./cells/EditableSelectCell";
 import EditableNumberCell from "./cells/EditableNumberCell";
+import EditableDeckCell from "./cells/EditableDeckCell";
 
 const RESULT_OPTIONS: { value: BattleResult; label: string }[] = [
   { value: "win", label: "勝ち" },
@@ -40,23 +41,10 @@ export default function RecordTable({
   onDetailClick,
   readOnly = false,
 }: RecordTableProps) {
-  const { items: ownDecks } = useOwnDecks();
-  const { items: opponentDecks } = useOpponentDecks();
+  const { items: ownDecks, add: addOwnDeck } = useOwnDecks();
+  const { items: opponentDecks, add: addOpponentDeck } = useOpponentDecks();
   const { update: updateRecord } = useRecords();
   const [editingCell, setEditingCell] = useState<EditingCell>(null);
-
-  const ownDeckOptions = useMemo(
-    () => ownDecks.map((d) => ({ value: d.id, label: d.name })),
-    [ownDecks],
-  );
-
-  const opponentDeckOptions = useMemo(
-    () => [
-      { value: "", label: "不明" },
-      ...opponentDecks.map((d) => ({ value: d.id, label: d.name })),
-    ],
-    [opponentDecks],
-  );
 
   const ownDeckMap = useMemo(
     () => new Map(ownDecks.map((d) => [d.id, d.name])),
@@ -217,9 +205,10 @@ export default function RecordTable({
                       />
                     </td>
                     <td className="px-3 py-2 max-w-[12rem] text-gray-900">
-                      <EditableSelectCell
+                      <EditableDeckCell
                         value={record.ownDeckId}
-                        options={ownDeckOptions}
+                        decks={ownDecks}
+                        onAddDeck={addOwnDeck}
                         isEditing={isEditing(record.id, "ownDeckId")}
                         onActivate={() => activate(record.id, "ownDeckId")}
                         onSave={(v) => save(record, { ownDeckId: v })}
@@ -231,9 +220,11 @@ export default function RecordTable({
                       />
                     </td>
                     <td className="px-3 py-2 max-w-[12rem] text-gray-900">
-                      <EditableSelectCell
+                      <EditableDeckCell
                         value={record.opponentDeckId}
-                        options={opponentDeckOptions}
+                        decks={opponentDecks}
+                        emptyLabel="不明"
+                        onAddDeck={addOpponentDeck}
                         isEditing={isEditing(record.id, "opponentDeckId")}
                         onActivate={() => activate(record.id, "opponentDeckId")}
                         onSave={(v) => save(record, { opponentDeckId: v })}
