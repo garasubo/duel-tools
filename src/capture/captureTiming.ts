@@ -24,6 +24,9 @@ export const MIN_CONFIRM_DURATION_MS = 250;
 // 結果バナー→暗転の遷移を拾える長さ、かつ誤検出後の偶発的な暗転を拾わない短さにする。
 export const TENTATIVE_RESCUE_WINDOW_MS = 2500;
 
+// 暗転を見逃しても、リザルトや報酬画面を経てロビーに戻るまで負け候補を残す。
+export const LOSS_RESCUE_WINDOW_MS = 30_000;
+
 export function getOcrInterval(_hasCandidate: boolean): number {
   void _hasCandidate;
   return CAPTURE_SAMPLE_INTERVAL_MS;

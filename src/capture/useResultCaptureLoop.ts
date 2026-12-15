@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import {
+  LOSS_RESCUE_WINDOW_MS,
   REQUIRED_CONSECUTIVE,
   TENTATIVE_RESCUE_WINDOW_MS,
   averageConfidence,
@@ -8,6 +9,7 @@ import {
   getRequiredConsecutive,
 } from './captureTiming';
 import { canvasToDataUrl } from './captureDebug';
+import { isDuelLobby, isDuelResultScreen } from './postDuelDetect';
 import { captureLog } from './captureLog';
 import { updateResultScreenGate } from './resultScreenGate';
 import { DEFAULT_RESULT_ROI } from './types';
@@ -121,20 +123,20 @@ export function applyMissToStreak(streak: ResultStreakState): ResultStreakState 
 }
 
 // 連続確定に届かなかった検出を保持しておく暫定候補。streak が崩れて破棄された後でも、
-// 直後に結果画面が消えた（暗転）のを観測したら確定する「暗転救済」の対象になる。
+// 暗転または負け検出後のリザルト・ロビーへの遷移で確定できる。
 export interface TentativeCandidate {
   result: DetectionResult; // 保持中の最良候補（最高信頼度）
   lastSeenAt: number; // 最終観測時刻（ms）
 }
 
 // 候補を観測したときに呼ぶ。より高信頼（同値含む）の候補で差し替え、観測時刻を更新する。
-// 低信頼の候補が来た場合は結果は据え置き、最終観測時刻だけ更新して救済窓を延命する。
+// 勝敗が変わったら以前の候補を破棄し、古い負けをロビーで確定しない。
 export function trackTentativeCandidate(
   current: TentativeCandidate | null,
   result: DetectionResult,
   now: number,
 ): TentativeCandidate {
-  if (!current || result.confidence >= current.result.confidence) {
+  if (!current || current.result.result !== result.result || result.confidence >= current.result.confidence) {
     return { result, lastSeenAt: now };
   }
   return { ...current, lastSeenAt: now };
@@ -147,6 +149,22 @@ export function isTentativeExpired(
   windowMs = TENTATIVE_RESCUE_WINDOW_MS,
 ): boolean {
   return now - tentative.lastSeenAt > windowMs;
+}
+
+export function checkTentativeRescue(
+  candidate: TentativeCandidate,
+  now: number,
+  isDark: () => boolean,
+  isResultScreen: () => boolean,
+  isLobby: () => boolean,
+): 'dark' | 'result-screen' | 'lobby' | 'expired' | 'wait' {
+  const withinDarkWindow = !isTentativeExpired(candidate, now);
+  if (withinDarkWindow && isDark()) return 'dark';
+  if (candidate.result.result === 'loss' && !isTentativeExpired(candidate, now, LOSS_RESCUE_WINDOW_MS)) {
+    if (isResultScreen()) return 'result-screen';
+    return isLobby() ? 'lobby' : 'wait';
+  }
+  return withinDarkWindow ? 'wait' : 'expired';
 }
 
 // 判定中の最初の候補と、直近に確定した判定の最初の候補を分けて管理する。
@@ -201,7 +219,7 @@ export function useResultCaptureLoop({
   const candidateFrameStateRef = useRef<ResultCandidateFrameState>(
     EMPTY_RESULT_CANDIDATE_FRAME_STATE,
   );
-  // 連続確定に届かなかった検出を保持し、暗転救済の対象にする。streak とは独立に生き残る。
+  // 連続確定に届かなかった検出を保持し、暗転・リザルト・ロビーによる救済の対象にする。streak とは独立に生き残る。
   const tentativeRef = useRef<TentativeCandidate | null>(null);
   const clearFrameCountRef = useRef(0);
   const hasCandidateRef = useRef(false);
@@ -266,7 +284,7 @@ export function useResultCaptureLoop({
       if (mode === 'gate') {
         // 結果画面が消えたことだけを通知し、確定（フォーム反映・レート待ち分岐）は
         // ワークフロー状態機械（captureWorkflow）に委ねる。
-        const triggerScreenCleared = (via: 'dark' | 'no-text-fallback') => {
+        const triggerScreenCleared = (via: 'dark' | 'result-screen' | 'no-text-fallback') => {
           captureLog('result-loop', `gate: screen cleared via ${via} → onResultScreenCleared`);
           onResultScreenClearedRef.current?.();
           setPendingResult(null);
@@ -290,6 +308,11 @@ export function useResultCaptureLoop({
           return { hasCandidate: hasCandidateRef.current };
         }
 
+        if (!result && isDuelResultScreen(canvas)) {
+          triggerScreenCleared('result-screen');
+          return { hasCandidate: hasCandidateRef.current };
+        }
+
         // フォールバック: N フレーム連続でテキストなし
         const gate = updateResultScreenGate(result !== null, clearFrameCountRef.current);
         clearFrameCountRef.current = gate.clearFrameCount;
@@ -300,23 +323,33 @@ export function useResultCaptureLoop({
       }
 
       if (!result) {
-        // 暗転救済: 直近に検出した未確定候補があり、結果画面が消えて暗転したら確定する。
-        // 本物の負けはデュエル終了（暗転）が続き、演出フラッシュはデュエルが継続する（暗転
-        // しない）ため、フラッシュの誤確定を再導入せずに 1 フレーム検出の取りこぼしを防ぐ。
         const tentative = tentativeRef.current;
         if (tentative) {
-          const now = Date.now();
-          if (isTentativeExpired(tentative, now)) {
-            tentativeRef.current = null; // 救済窓を過ぎた候補は誤検出とみなして破棄
-          } else if (detectPostDuelScreenRef.current?.(canvas)) {
-            captureLog('result-loop', 'detect: tentative rescue (dark) → onResultPreview', {
+          const rescue = checkTentativeRescue(
+            tentative,
+            Date.now(),
+            () => detectPostDuelScreenRef.current?.(canvas) ?? false,
+            () => isDuelResultScreen(canvas),
+            () => isDuelLobby(canvas),
+          );
+          if (rescue === 'expired') {
+            tentativeRef.current = null;
+          } else if (rescue !== 'wait') {
+            captureLog('result-loop', `detect: tentative rescue (${rescue}) → onResultPreview`, {
               result: tentative.result.result,
             });
             confirmCandidateFrame();
             resetStreak();
             // 確定（フォーム反映・レート待ち分岐）は gate と同じくワークフローに委譲する。
             onResultPreviewRef.current?.(tentative.result.result);
-            setPendingResult(tentative.result);
+            // リザルト・ロビーでは既に対戦画面を抜けているので、その場でスコア検出へ進める。
+            if (rescue === 'dark') {
+              setPendingResult(tentative.result);
+            } else {
+              onResultScreenClearedRef.current?.();
+              setPendingResult(null);
+              resetCandidateFrame(false);
+            }
             return { hasCandidate: hasCandidateRef.current };
           }
         }
@@ -361,7 +394,7 @@ export function useResultCaptureLoop({
         onResultPreviewRef.current?.(update.pendingResult.result);
         setPendingResult(update.pendingResult);
       } else {
-        // まだ確定に届かない検出は暫定候補として保持し、暗転救済の対象にする。
+        // まだ確定に届かない検出は暫定候補として保持し、暗転・リザルト・ロビーによる救済の対象にする。
         tentativeRef.current = trackTentativeCandidate(tentativeRef.current, result, now);
       }
       return { hasCandidate: hasCandidateRef.current };

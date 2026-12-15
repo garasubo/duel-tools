@@ -1,7 +1,12 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { readImagePixels } from './ocrDetect';
 import { describe, expect, it, vi } from 'vitest';
 import {
   POST_DUEL_BRIGHTNESS_THRESHOLD,
   isPostDuelDark,
+  isDuelLobby,
+  isDuelResultScreen,
   sampleScreenBrightness,
 } from './postDuelDetect';
 
@@ -64,5 +69,41 @@ describe('isPostDuelDark', () => {
   it(`閾値 ${POST_DUEL_BRIGHTNESS_THRESHOLD} のちょうど上は false を返す`, () => {
     // 0.15 * 255 ≈ 38.25 → 39 なら閾値超え
     expect(isPostDuelDark(makeCanvas([39, 39, 39]))).toBe(false);
+  });
+});
+
+describe('ロビーとデュエルリザルトの識別', () => {
+  const fixtures = path.resolve(import.meta.dirname, 'fixtures');
+  it.skipIf(process.env.SKIP_DVC_TESTS === 'true' || !existsSync(fixtures)).each([
+    ['0070.png', true, false], // レート戦
+    ['0099.png', true, false], // エリア代表決定戦
+    ['0120.png', true, false], // DC
+    ['0055.png', false, false], // 別画面の黄色いボタン
+    ['0088.png', false, false], // LOSE
+    ['0098.png', false, false], // DP 増減表示でスコア欄が隠れている
+    ['0068.png', false, true], // スコア・報酬画面
+    ['0110.png', false, true], // 報酬表示前
+    ['0128.png', false, true], // メイトが異なる場合
+  ] as const)('%s → lobby=%s result=%s', async (file, lobby, result) => {
+    const pixels = await readImagePixels(path.join(fixtures, file));
+    if (!pixels) throw new Error(file);
+    const { width, height, data } = pixels;
+    const canvas = {
+      width,
+      height,
+      getContext: () => ({
+        getImageData(x: number, y: number, w: number, h: number) {
+          const [left, top, cols, rows] = [x, y, w, h].map(Math.floor);
+          const crop = new Uint8ClampedArray(cols * rows * 4);
+          for (let row = 0; row < rows; row++) {
+            const start = ((top + row) * width + left) * 4;
+            crop.set(data.subarray(start, start + cols * 4), row * cols * 4);
+          }
+          return { width: cols, height: rows, data: crop };
+        },
+      }),
+    } as unknown as HTMLCanvasElement;
+    expect(isDuelLobby(canvas)).toBe(lobby);
+    expect(isDuelResultScreen(canvas)).toBe(result);
   });
 });

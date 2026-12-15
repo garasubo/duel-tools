@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  LOSS_RESCUE_WINDOW_MS,
   HIGH_CONFIDENCE_REQUIRED_CONSECUTIVE,
   REQUIRED_CONSECUTIVE,
   TENTATIVE_RESCUE_WINDOW_MS,
@@ -8,6 +9,7 @@ import {
   EMPTY_RESULT_CANDIDATE_FRAME_STATE,
   advanceResultStreak,
   applyMissToStreak,
+  checkTentativeRescue,
   confirmFirstCandidateFrame,
   isTentativeExpired,
   rememberFirstCandidateFrame,
@@ -202,5 +204,31 @@ describe('result candidate frame lifecycle', () => {
     expect(rememberFirstCandidateFrame(EMPTY_RESULT_CANDIDATE_FRAME_STATE, null)).toBe(
       EMPTY_RESULT_CANDIDATE_FRAME_STATE,
     );
+  });
+});
+
+describe('checkTentativeRescue', () => {
+  const loss = trackTentativeCandidate(null, { result: 'loss', confidence: 88 }, 0);
+  const yes = () => true;
+  const no = () => false;
+
+  it('報酬画面を挟んでも負け候補を保持し、リザルト画面で確定する', () => {
+    expect(checkTentativeRescue(loss, 4000, no, no, no)).toBe('wait');
+    expect(checkTentativeRescue(loss, 8000, no, yes, no)).toBe('result-screen');
+    expect(checkTentativeRescue(loss, LOSS_RESCUE_WINDOW_MS + 1, no, yes, no)).toBe('expired');
+  });
+
+  it('1 フレームの負けを暗転の期限後も保持し、ロビー復帰で確定する', () => {
+    expect(checkTentativeRescue(loss, 100, no, no, no)).toBe('wait');
+    expect(checkTentativeRescue(loss, 5000, yes, no, no)).toBe('wait');
+    expect(checkTentativeRescue(loss, LOSS_RESCUE_WINDOW_MS, no, no, yes)).toBe('lobby');
+    expect(checkTentativeRescue(loss, LOSS_RESCUE_WINDOW_MS + 1, yes, no, yes)).toBe('expired');
+  });
+
+  it('途中で勝ちを検出したら古い負けを破棄し、勝ちは暗転だけで救済する', () => {
+    const win = trackTentativeCandidate(loss, { result: 'win', confidence: 70 }, 4000);
+    expect(checkTentativeRescue(win, 4100, no, yes, yes)).toBe('wait');
+    expect(checkTentativeRescue(win, 4200, yes, no, no)).toBe('dark');
+    expect(checkTentativeRescue(win, 8000, no, no, yes)).toBe('expired');
   });
 });
