@@ -183,7 +183,7 @@ function SharedDashboard() {
   const { items: opponentDecks } = useOpponentDecks();
   const [splitMode, setSplitMode] = useState<StatsSplitMode>('coin');
   const { filter, filtered, updateFilter, resetFilter } = useFilter(records);
-  const { overall, breakdown, deckStats, opponentDeckStats, matchupCells } =
+  const { overall, breakdown, coinToss, deckStats, opponentDeckStats, matchupCells } =
     useStats(filtered, ownDecks, opponentDecks);
   const scoreDeltas = useMemo(() => computeScoreDeltas(records), [records]);
 
@@ -215,7 +215,12 @@ function SharedDashboard() {
         mode={splitMode}
         onModeChange={setSplitMode}
       />
-      <OverallSummaryCard overall={overall} breakdown={breakdown} splitMode={splitMode} />
+      <OverallSummaryCard
+        overall={overall}
+        breakdown={breakdown}
+        coinToss={coinToss}
+        splitMode={splitMode}
+      />
       <OpponentDeckDistribution opponentDeckStats={opponentDeckStats} />
       <OpponentDeckStatsTable opponentDeckStats={opponentDeckStats} splitMode={splitMode} />
       <DeckStatsTable deckStats={deckStats} splitMode={splitMode} />

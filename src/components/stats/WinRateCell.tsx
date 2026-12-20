@@ -1,5 +1,4 @@
 import type { WinLoss } from '../../hooks/useStats';
-import WinRateBar from './WinRateBar';
 
 function winRateText(stats: WinLoss): string {
   if (stats.total === 0) return '—';
@@ -22,9 +21,8 @@ export default function WinRateCell({ stats }: WinRateCellProps) {
     return <span className="text-xs text-gray-400">—</span>;
   }
   return (
-    <div className="flex flex-col gap-1 min-w-28">
+    <div className="flex flex-col gap-0.5 min-w-20">
       <span className={`text-sm font-semibold ${winRateColor(stats)}`}>{winRateText(stats)}</span>
-      <WinRateBar stats={stats} compact />
       <span className="text-xs text-gray-500">
         {stats.win}勝 {stats.loss}敗
       </span>

@@ -1,6 +1,5 @@
 import type { MatchupCell, WinLoss } from '../../hooks/useStats';
 import type { Deck } from '../../types';
-import WinRateBar from './WinRateBar';
 
 interface MatchupTableProps {
   matchupCells: MatchupCell[];
@@ -77,7 +76,6 @@ export default function MatchupTable({ matchupCells, ownDecks, opponentDecks }: 
                           <span className={`text-xs font-bold ${winRateColor(stats)}`}>
                             {winRateText(stats)}
                           </span>
-                          <WinRateBar stats={stats} compact />
                           <span className="text-xs text-gray-400">{stats.total}試合</span>
                         </div>
                       ) : (
