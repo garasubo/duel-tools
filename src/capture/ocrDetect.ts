@@ -46,7 +46,8 @@ const MAX_VICTORY_TOP_THIRD_RATIO = 0.2;
 // 低密度 VICTORY 分岐（density<MIN_VICTORY_DENSITY のワイドバナー）用。本物の VICTORY は
 // bbox 上部 1/3 が中央 1/3 と同等以上に密（全 fixture で t3/m3 ≥ 1.43）。0094.png のような
 // 背景の横ストリーク（t3/m3 ≈ 0.61）を弾く。しきい値 1.0 は true win(≥1.43) と
-// false positive(0.61) のほぼ中点。下部輝度は使わない（明るい下部の本物 0096 を救うため）。
+// false positive(0.61) のほぼ中点。下部輝度は win/none の分離には使わない（明るい下部の本物 0096 を
+// 救うため）。下部輝度は winResultByBottomOverlay で確定フレーム数の切り替えにのみ使う。
 const MIN_VICTORY_LOWDENSITY_TOP_THIRD_RATIO = 1.0;
 const MIN_POSSIBLE_RESULT_BBOX_DENSITY = 0.28;
 const MIN_VICTORY_BANNER_WIDTH_RATIO = 0.75;
@@ -74,6 +75,10 @@ const MAX_LOSS_CORE_ASPECT_RATIO = 2.6;
 // 救済パスで確定した loss の信頼度。鮮明な LOSE（IMAGE_FEATURE_CONFIDENCE=92）より一段低くし、
 // ストリーク層の getRequiredConsecutive で 2 フレーム連続一致を要求させる（1 フレーム即確定にしない）。
 const LOSS_FALLBACK_CONFIDENCE = 88; // 85 <= 88 < 92 → getRequiredConsecutive = 2
+// 下部オーバーレイが暗くない VICTORY の信頼度。画面全体が明るくなる演出フラッシュ（白フラッシュ等）が
+// たまたま VICTORY バナー形状に合致したとき、1 フレーム即確定（92）だと一瞬で誤確定してしまう。
+// LOSE と同じく一段低い信頼度に落とし、2 フレーム連続＋250ms 継続を要求して一瞬のフラッシュを弾く。
+const WIN_FALLBACK_CONFIDENCE = 88; // 85 <= 88 < 92 → getRequiredConsecutive = 2
 
 const RESULT_BANNER_ROI: ROI = {
   x: 0.02,
@@ -531,6 +536,22 @@ function detectLossCoreByTightBbox(
   );
 }
 
+/**
+ * VICTORY 画像特徴が成立したときの DetectionResult を、下部オーバーレイの有無で信頼度を分けて返す。
+ * 本物の結果画面は下部（OK ボタン領域）が暗いオーバーレイで覆われるため 1 フレーム即確定（92）。
+ * 画面全体が明るくなる演出フラッシュは下部も明るいので一段低い信頼度（88 = 2 フレーム連続＋250ms 要求）
+ * に落とし、一瞬のフラッシュを誤確定しない。下部輝度で win/none を分けるわけではないので、
+ * 明るい下部の本物 VICTORY（0025/0062/0096）は 2 フレームで確定でき取りこぼさない。
+ */
+function winResultByBottomOverlay(pixels: ImagePixels): DetectionResult {
+  return {
+    result: 'win',
+    confidence: hasResultScreenBottomDark(pixels)
+      ? IMAGE_FEATURE_CONFIDENCE
+      : WIN_FALLBACK_CONFIDENCE,
+  };
+}
+
 export async function classifyResultScreenByImageFeatures(
   input: ImageLike,
 ): Promise<ResultScreenFeatureClassification> {
@@ -619,7 +640,7 @@ export async function classifyResultScreenByImageFeatures(
     }
     return {
       kind: 'result',
-      result: { result: 'win', confidence: IMAGE_FEATURE_CONFIDENCE },
+      result: winResultByBottomOverlay(pixels),
     };
   }
 
@@ -672,7 +693,8 @@ export async function classifyResultScreenByImageFeatures(
   ) {
     // 低密度のワイドバナー。本物 VICTORY 文字は上部 1/3 が密（top-heavy, t3/m3 ≥ 1.43）。
     // 0094.png のような背景の横ストリーク（t3/m3 ≈ 0.61）はこれを満たさないので棄却する。
-    // 下部輝度は判定に使わない（明るい下部の本物 VICTORY 0096 を取りこぼすため）。
+    // 下部輝度は win/none の判定には使わない（明るい下部の本物 VICTORY 0096 を取りこぼすため）。
+    // 代わりに winResultByBottomOverlay で確定フレーム数（92=1 / 88=2）だけを切り替える。
     const bboxH = maxY - minY + 1;
     const third = Math.max(1, Math.floor(bboxH / 3));
     let topThirdPixels = 0;
@@ -684,7 +706,7 @@ export async function classifyResultScreenByImageFeatures(
     }
     return {
       kind: 'result',
-      result: { result: 'win', confidence: IMAGE_FEATURE_CONFIDENCE },
+      result: winResultByBottomOverlay(pixels),
     };
   }
   if (

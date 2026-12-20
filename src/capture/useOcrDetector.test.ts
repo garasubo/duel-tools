@@ -160,6 +160,20 @@ describe('classifyResultScreenByImageFeatures', () => {
     });
   });
 
+  dvcTest('下部が明るい本物 VICTORY は信頼度を一段下げて win にする（2 フレーム連続要求）', async () => {
+    // 下部オーバーレイが暗くない VICTORY（画面全体が明るい演出フラッシュと同じ下部輝度）は
+    // 信頼度 88（getRequiredConsecutive=2）で確定する。1 フレーム即確定にしないことで、
+    // 一瞬の白フラッシュが VICTORY 形状に合致しても誤確定しにくくする。
+    for (const fixture of ['0025.png', '0062.png', '0096.png']) {
+      await expect(
+        classifyResultScreenByImageFeatures(path.join(FIXTURES, fixture)),
+      ).resolves.toEqual({
+        kind: 'result',
+        result: { result: 'win', confidence: 88 },
+      });
+    }
+  });
+
   dvcTest('明らかに結果画面ではない画像は OCR 前に none に分類する', async () => {
     await expect(
       classifyResultScreenByImageFeatures(path.join(FIXTURES, '0017.png')),
