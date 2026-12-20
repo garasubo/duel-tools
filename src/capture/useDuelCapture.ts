@@ -235,7 +235,9 @@ export function useDuelCapture(emit: (event: CaptureEvent) => void) {
     dispatchWorkflow({ type: 'record-saved' });
     resetDetectionState({ resetResult: true, restartTurnOrder: isCapturing });
     ratingCapture.reset();
-    dpCapture.reset();
+    // 自動確定後もデバッグ画像を保存できるよう、次の DP 検出開始時かキャプチャ停止時まで残す。
+    dpCapture.stop();
+    dpCapture.clearRatingDetection();
   }, [dispatchWorkflow, isCapturing, resetDetectionState, ratingCapture, dpCapture]);
 
   const restartTurnOrderDetection = useCallback(() => {
