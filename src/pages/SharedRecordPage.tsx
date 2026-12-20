@@ -26,6 +26,7 @@ import DeckStatsTable from '../components/stats/DeckStatsTable';
 import MatchupTable from '../components/stats/MatchupTable';
 import DPTransitionChart from '../components/stats/DPTransitionChart';
 import BrandLogo from '../components/BrandLogo';
+import { computeScoreDeltas } from '../utils/scoreDelta';
 
 type LoadStatus = 'loading' | 'ready' | 'notfound' | 'error';
 
@@ -184,6 +185,7 @@ function SharedDashboard() {
   const { filter, filtered, updateFilter, resetFilter } = useFilter(records);
   const { overall, breakdown, deckStats, opponentDeckStats, matchupCells } =
     useStats(filtered, ownDecks, opponentDecks);
+  const scoreDeltas = useMemo(() => computeScoreDeltas(records), [records]);
 
   if (records.length === 0) {
     return (
@@ -228,7 +230,12 @@ function SharedDashboard() {
           対戦履歴（{sorted.length} 件）
         </h2>
         {sorted.length > 0 ? (
-          <RecordTable records={sorted} onDetailClick={() => {}} readOnly />
+          <RecordTable
+            records={sorted}
+            scoreDeltas={scoreDeltas}
+            onDetailClick={() => {}}
+            readOnly
+          />
         ) : (
           <EmptyState
             title="該当なし"

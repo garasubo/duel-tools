@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { BattleRecord, BattleResult, CoinToss, TurnOrder } from "../../types";
 import { formatDate } from "../../utils/formatDate";
 import { getScoreBounds } from "../../utils/battleMode";
+import { computeScoreDeltas } from "../../utils/scoreDelta";
 import { useOwnDecks } from "../../state/hooks/useOwnDecks";
 import { useOpponentDecks } from "../../state/hooks/useOpponentDecks";
 import { useRecords } from "../../state/hooks/useRecords";
@@ -30,6 +31,11 @@ export interface RecordTableProps {
   records: BattleRecord[];
   onDetailClick: (record: BattleRecord) => void;
   readOnly?: boolean;
+  /**
+   * レコード ID → スコア変化量の対応。フィルタ前の全レコードから算出した
+   * ものを渡す。未指定の場合は表示中のレコードから算出する。
+   */
+  scoreDeltas?: Map<string, number>;
 }
 
 type EditingCell = { recordId: string; field: string } | null;
@@ -40,11 +46,15 @@ export default function RecordTable({
   records,
   onDetailClick,
   readOnly = false,
+  scoreDeltas,
 }: RecordTableProps) {
   const { items: ownDecks, add: addOwnDeck } = useOwnDecks();
   const { items: opponentDecks, add: addOpponentDeck } = useOpponentDecks();
   const { update: updateRecord } = useRecords();
   const [editingCell, setEditingCell] = useState<EditingCell>(null);
+
+  const localDeltas = useMemo(() => computeScoreDeltas(records), [records]);
+  const deltas = scoreDeltas ?? localDeltas;
 
   const ownDeckMap = useMemo(
     () => new Map(ownDecks.map((d) => [d.id, d.name])),
@@ -155,6 +165,7 @@ export default function RecordTable({
                 const scoreBounds = record.battleMode
                   ? getScoreBounds(record.battleMode)
                   : undefined;
+                const scoreDelta = deltas.get(record.id);
 
                 return (
                   <tr
@@ -236,16 +247,32 @@ export default function RecordTable({
                       />
                     </td>
                     <td className="px-3 py-2 text-gray-700 whitespace-nowrap">
-                      <EditableNumberCell
-                        value={record.score}
-                        isEditing={isEditing(record.id, "score")}
-                        onActivate={() => activate(record.id, "score")}
-                        onSave={(v) => save(record, { score: v })}
-                        onCancel={cancel}
-                        min={scoreBounds?.min}
-                        max={scoreBounds?.max}
-                        editable={!readOnly}
-                      />
+                      <div className="flex items-center gap-1">
+                        <EditableNumberCell
+                          value={record.score}
+                          isEditing={isEditing(record.id, "score")}
+                          onActivate={() => activate(record.id, "score")}
+                          onSave={(v) => save(record, { score: v })}
+                          onCancel={cancel}
+                          min={scoreBounds?.min}
+                          max={scoreBounds?.max}
+                          editable={!readOnly}
+                        />
+                        {scoreDelta !== undefined && (
+                          <span
+                            className={`text-xs ${
+                              scoreDelta > 0
+                                ? "text-green-600"
+                                : scoreDelta < 0
+                                  ? "text-red-500"
+                                  : "text-gray-400"
+                            }`}
+                          >
+                            ({scoreDelta > 0 ? "+" : ""}
+                            {scoreDelta.toLocaleString()})
+                          </span>
+                        )}
+                      </div>
                     </td>
                     {recordIndex === 0 && (
                       <td

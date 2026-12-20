@@ -6,9 +6,10 @@ import RecordDetail from "./RecordDetail";
 
 export interface RecordListProps {
   records: BattleRecord[];
+  scoreDeltas?: Map<string, number>;
 }
 
-export default function RecordList({ records }: RecordListProps) {
+export default function RecordList({ records, scoreDeltas }: RecordListProps) {
   const { recordId } = useParams<{ recordId: string }>();
   const navigate = useNavigate();
 
@@ -33,6 +34,7 @@ export default function RecordList({ records }: RecordListProps) {
     <>
       <RecordTable
         records={sorted}
+        scoreDeltas={scoreDeltas}
         onDetailClick={(record) => navigate(`/record/history/${record.id}`)}
       />
 

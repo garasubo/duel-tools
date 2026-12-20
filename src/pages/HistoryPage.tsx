@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRecords } from '../state/hooks/useRecords';
 import { useOwnDecks } from '../state/hooks/useOwnDecks';
 import { useOpponentDecks } from '../state/hooks/useOpponentDecks';
@@ -12,6 +12,7 @@ import FilterBar from '../components/history/FilterBar';
 import RecordList from '../components/history/RecordList';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { SHARE_TITLE_MAX_LENGTH } from '../utils/constants';
+import { computeScoreDeltas } from '../utils/scoreDelta';
 
 export default function HistoryPage() {
   useDocumentTitle('対戦履歴 | 戦績記録 - duel-tools');
@@ -19,6 +20,7 @@ export default function HistoryPage() {
   const { items: ownDecks } = useOwnDecks();
   const { items: opponentDecks } = useOpponentDecks();
   const { filter, filtered, updateFilter, resetFilter } = useFilter(records);
+  const scoreDeltas = useMemo(() => computeScoreDeltas(records), [records]);
   const { exportCsv } = useCsvExport();
   const { importCsv, status: importStatus, result: importResult, reset: resetImport } = useCsvImport();
   const { publish, status: publishStatus, shareUrl, reset: resetPublish } = usePublishShare();
@@ -238,7 +240,7 @@ export default function HistoryPage() {
         </div>
       )}
 
-      <RecordList records={filtered} />
+      <RecordList records={filtered} scoreDeltas={scoreDeltas} />
     </div>
   );
 }
