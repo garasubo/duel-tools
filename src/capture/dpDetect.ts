@@ -388,7 +388,12 @@ async function runDpOcr(
     return singleDpInRange(focused.text);
   };
 
-  const cA = confirmedDp(tA.text);
+  // 旧DP ± 変化量と一致した新DPは、文字の重なりがあっても確定する。
+  // 数字だけを再読すると先頭桁が欠けることがある（0131.png: 16815 → 6815）。
+  const transition = validatedTransition(collapseDigitSpaces(tA.text));
+  if (transition !== null) return finish(transition);
+
+  const cA = isDpResultScreenText(tA.text) ? parseDpResultScreen(tA.text) : null;
   if (cA !== null) {
     const verified = await verifySuspiciousCandidate(cA);
     if (verified !== null && verified !== undefined) return finish(verified);

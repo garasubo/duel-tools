@@ -1,6 +1,6 @@
 outs:
-- md5: c266a843518acaa703fd3b30638f2bf2.dir
-  size: 192175585
-  nfiles: 129
+- md5: 293c8eb94ed33953b8c04d395b9e6c50.dir
+  size: 193035532
+  nfiles: 131
   hash: md5
   path: fixtures
